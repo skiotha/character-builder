@@ -255,6 +255,17 @@ export function openCatalogDialog(options) {
   window.addEventListener("hashchange", close);
   signal?.addEventListener("abort", close);
 
+  // A hover-opened hint need not have its own native Escape gesture.
+  // Consume that key here rather than letting it also cancel the modal.
+  dialog.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    const hint = dialog.querySelector('[role="tooltip"]:popover-open');
+    if (hint) {
+      event.preventDefault();
+      hint.hidePopover();
+    }
+  });
+
   /** Hide the cards the current query and filters rule out. */
   const applyVisibility = () => {
     const tokens = parseQuery(searchInput.value);

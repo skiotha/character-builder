@@ -207,6 +207,11 @@ mark, text) always carries it too.
 - **Tooltips carry short things only:** a term, a quality, a one-line
   aside. They open on hover **and** focus, stay while hovered, close on
   Esc, and open on tap on touch, so their trigger is a real control.
+  Picker action names show the term and its definition; the outside-
+  traditions mark shows its warning. Both use a glass popover 8 px
+  from the trigger. Escape dismisses the hint without dismissing the
+  picker or moving focus. Tapping the trigger again closes the hint;
+  interacting with a hint never selects its rank or entry.
   **Long content that a choice depends on** goes behind a native
   `<details>` toggle that opens in place, never into a hover tooltip.
 
@@ -242,6 +247,14 @@ mark, text) always carries it too.
   the empty hint spans the aside and names the caller's choice (rank,
   talent or ritual). Remember / Recall remain natively disabled plain
   buttons below a divider; design-only compare trays are not rendered.
+  A trait preview reserves a 78 px head and three two-line rank rows
+  (32 px discs); the chosen and earlier ranks are shown as learned.
+  Talent and ritual previews are 60 px tall: the talent shows its current
+  24 px level disc and one summary line, the ritual just its name and
+  traditions. Grades and levels aren't controls in the preview. Compact
+  names and metadata truncate on one line; only the value truncates on
+  a marked Traditions row, never the warning button. Full text remains
+  in the list.
 - **Talent entries:** three-level choices use native radio groups, with
   arrow-key navigation and Space to select. Unpicked discs are grey; the
   selected level and preceding levels use the talent's kind colour.

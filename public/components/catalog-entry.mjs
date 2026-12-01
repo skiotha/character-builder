@@ -1,6 +1,5 @@
 /**
- * Catalog picker entries — the reusable presentation of one list item in
- * the catalog dialog (`catalog-dialog.mjs`), built from a display view.
+ * Catalog picker entries and compact previews, built from display views.
  *
  * Callers turn reference data into the view: formatted names, cumulative
  * costs, effect text with its attribute words marked, availability and its
@@ -52,6 +51,7 @@ const OUTSIDE_TRADITIONS_LABEL =
   "Outside your traditions: learning it costs permanent Corruption.";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
+let nextHintId = 0;
 
 /**
  * Effect text: plain, or a check attribute word emphasised where it stands.
@@ -72,8 +72,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
  * @property {string} name
  * @property {string} [conditions] - When it applies, e.g. "when knocked
  *   prone"; drawn in parentheses after the name
- * @property {string} description - TODO(picker-tooltips): shown by the
- *   name's term tooltip; not drawn yet
+ * @property {string} description - Short definition in the name's tooltip
  */
 
 /**
@@ -135,6 +134,16 @@ export function renderTraitEntry(view, { selectedTier = null, onSelect }) {
   });
 
   entry.append(head, ranks);
+  // Action names join the tab order only inside the current entry.
+  const terms = entry.querySelectorAll('button[data-part="term"]');
+  entry.addEventListener("focusin", () => {
+    for (const term of terms) term.tabIndex = 0;
+  });
+  entry.addEventListener("focusout", ({ relatedTarget }) => {
+    if (!(relatedTarget instanceof Node && entry.contains(relatedTarget))) {
+      for (const term of terms) term.tabIndex = -1;
+    }
+  });
   return entry;
 }
 
@@ -279,6 +288,77 @@ export function renderRitualEntry(view, { selected = false, onSelect }) {
 }
 
 /**
+ * Draw all three inert grades, including the projected learned state.
+ * Names, compact metadata and summary lines are caller-formatted.
+ * @param {{kind: "ability" | "spell", name: string, meta?: MetaLine[],
+ *   ranks: {tier: string, label: string, summary: string | TextRun[]}[]}} view
+ * @param {string} selectedTier
+ * @returns {HTMLElement}
+ */
+export function renderTraitPreview(view, selectedTier) {
+  const card = compactCard(view.kind, view.name);
+  const head = card.firstElementChild;
+  if (view.meta?.length) head.append(renderMeta(view.meta));
+
+  const ranks = document.createElement("ol");
+  const chosen = view.ranks.findIndex(({ tier }) => tier === selectedTier);
+  view.ranks.forEach((rank, index) => {
+    const row = document.createElement("li");
+    const learned = index <= chosen;
+    if (learned) row.dataset.learned = "";
+    row.append(
+      icon(TIER_ICONS[rank.tier], `${rank.label}, ${learned ? "learned" : "unlearned"}`),
+      renderEffect(rank.summary),
+    );
+    ranks.append(row);
+  });
+  card.append(ranks);
+  return card;
+}
+
+/**
+ * Draw the chosen talent level, including fixed single-level talents.
+ * @param {{kind: "boon" | "sin", name: string, summary: string}} view
+ * @param {Pick<TalentLevelView, "level" | "label">} level
+ * @returns {HTMLElement}
+ */
+export function renderTalentPreview(view, level) {
+  const card = compactCard(view.kind, view.name);
+  card.firstElementChild.append(icon(LEVEL_ICONS[level.level], level.label));
+  const summary = document.createElement("p");
+  summary.dataset.part = "summary";
+  summary.textContent = view.summary;
+  card.append(summary);
+  return card;
+}
+
+/**
+ * Draw ritual traditions without a redundant label in the compact slot.
+ * @param {string} name
+ * @param {MetaLine} traditions
+ * @returns {HTMLElement}
+ */
+export function renderRitualPreview(name, traditions) {
+  const card = compactCard("ritual", name);
+  const row = document.createElement("p");
+  appendMetaValue(row, traditions);
+  card.append(row);
+  return card;
+}
+
+function compactCard(kind, name) {
+  const card = document.createElement("article");
+  card.className = "compact-card";
+  card.dataset.kind = kind;
+  const head = document.createElement("header");
+  const title = document.createElement("h4");
+  title.textContent = name;
+  head.append(title);
+  card.append(head);
+  return card;
+}
+
+/**
  * Build the label / value fact lines as one `<dl>` grid with a shared,
  * right-aligned label column (DS §controls).
  * @param {MetaLine[]} lines
@@ -291,18 +371,77 @@ function renderMeta(lines) {
     const label = document.createElement("dt");
     label.textContent = line.label;
     const value = document.createElement("dd");
-    value.textContent = line.value;
-    if (line.outsideTraditions) {
-      // TODO(picker-tooltips): the mark becomes a real control that opens
-      // a tooltip with the same text (DS §focus).
-      value.append(icon(
-        "/assets/icons/outside-traditions.svg",
-        OUTSIDE_TRADITIONS_LABEL,
-      ));
-    }
+    appendMetaValue(value, line);
     list.append(label, value);
   }
   return list;
+}
+
+function appendMetaValue(row, line) {
+  const text = document.createElement("span");
+  text.dataset.part = "meta-value";
+  text.textContent = line.value;
+  row.append(text);
+  if (!line.outsideTraditions) return;
+  const mark = document.createElement("button");
+  mark.type = "button";
+  mark.dataset.part = "tradition-mark";
+  mark.setAttribute("aria-label", OUTSIDE_TRADITIONS_LABEL);
+  mark.append(icon("/assets/icons/outside-traditions.svg"));
+  row.append(mark, hintFor(mark, OUTSIDE_TRADITIONS_LABEL));
+}
+
+/** Hover/focus express interest; a tap toggles the same top-layer hint. */
+function hintFor(trigger, definition, term) {
+  const hint = document.createElement("span");
+  hint.popover = "hint";
+  if (hint.popover !== "hint") hint.popover = "auto";
+  hint.id = `catalog-hint-${++nextHintId}`;
+  hint.setAttribute("role", "tooltip");
+  if (term) {
+    const heading = document.createElement("span");
+    heading.textContent = term;
+    heading.setAttribute("aria-hidden", "true");
+    hint.append(heading);
+    trigger.setAttribute("aria-describedby", hint.id);
+  }
+  hint.append(definition);
+  trigger.setAttribute("interestfor", hint.id);
+  trigger.popoverTargetElement = hint;
+  if (!("interestForElement" in trigger)) {
+    bindHintInterest(trigger, hint);
+  }
+  return hint;
+}
+
+/** Older popover implementations handle taps but not hover or keyboard focus. */
+function bindHintInterest(trigger, hint) {
+  let timer;
+  const show = () => hint.showPopover({ source: trigger });
+  const leave = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (hint.matches(":popover-open") && !trigger.matches(":focus-visible")) {
+        hint.hidePopover();
+      }
+    }, 350);
+  };
+  for (const element of [trigger, hint]) {
+    element.addEventListener("pointerenter", ({ pointerType }) => {
+      if (pointerType === "touch") return;
+      clearTimeout(timer);
+      if (element === trigger) show();
+    });
+    element.addEventListener("pointerleave", ({ pointerType }) => {
+      if (pointerType !== "touch") leave();
+    });
+  }
+  trigger.addEventListener("focus", () => {
+    if (trigger.matches(":focus-visible")) show();
+  });
+  trigger.addEventListener("blur", () => {
+    if (!hint.matches(":hover") && !trigger.matches(":hover")) leave();
+  });
 }
 
 /**
@@ -374,6 +513,8 @@ function renderRank(entryId, rank, selection, onSelect) {
  */
 function forwardClicks(target, control, controls = control) {
   target.addEventListener("click", (event) => {
+    if (event.target instanceof Element &&
+      event.target.closest('button, [role="tooltip"]')) return;
     if (controls.contains(/** @type {Node} */ (event.target))) return;
     if (
       control.matches("input[type=radio]") && controls.querySelector(":checked")
@@ -414,10 +555,12 @@ function renderAction(action) {
   line.dataset.action = action.kind;
 
   const text = document.createElement("span");
-  const name = document.createElement("span");
+  const name = document.createElement("button");
+  name.type = "button";
+  name.tabIndex = -1;
   name.dataset.part = "term";
   name.textContent = action.name;
-  text.append(name);
+  text.append(name, hintFor(name, action.description, action.name));
   if (action.conditions) {
     const conditions = document.createElement("span");
     conditions.dataset.part = "conditions";

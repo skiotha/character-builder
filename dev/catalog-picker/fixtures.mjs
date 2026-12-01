@@ -194,8 +194,9 @@ const CATALOG_FIXTURES = {
 
 /**
  * @typedef {object} TraitCardFixture
- * @property {Array<{ label: string, value: string, outsideTraditions?: boolean }>} [meta]
- * @property {Record<string, { effects: TraitEffectFixture[], actions?: TraitActionFixture[] }>} ranks
+ * @property {Array<{ label: string, value: string, compactValue?: string, outsideTraditions?: boolean }>} [meta]
+ * @property {string} [shortName]
+ * @property {Record<string, { summary: TraitEffectFixture, effects: TraitEffectFixture[], actions?: TraitActionFixture[] }>} ranks
  */
 
 // Display-only rank captions and cumulative costs, shared by every trait.
@@ -217,11 +218,12 @@ const QUICK = { attribute: "Quick" };
 const TRAIT_CARDS = {
   acrobatics: {
     meta: [
-      { label: "Equipment", value: "Battle Heels" },
-      { label: "Attributes", value: "Quick" },
+      { label: "Equipment", value: "Battle Heels", compactValue: "Heels" },
+      { label: "Attributes", value: "Quick", compactValue: "Qck" },
     ],
     ranks: {
       novice: {
+        summary: [{ attribute: "Qck" }, ": evade free attacks · pass through enemies"],
         effects: [
           [
             QUICK,
@@ -231,6 +233,7 @@ const TRAIT_CARDS = {
         ],
       },
       adept: {
+        summary: "Heels lose unwieldy · Reaction · Bounce Back",
         effects: [
           "The Adept may use combat heels as if they lacked the unwieldy quality.",
           [
@@ -248,6 +251,7 @@ const TRAIT_CARDS = {
         ],
       },
       master: {
+        summary: "Advantage after moving onto an enemy · Reaction · Hide Behind Enemy",
         effects: [
           "If you end your movement on an enemy, your next attack this turn is made with advantage.",
           [
@@ -270,10 +274,11 @@ const TRAIT_CARDS = {
   "street-fighting": {
     meta: [
       { label: "Equipment", value: "2 × Short Weapon" },
-      { label: "Attributes", value: "Quick" },
+      { label: "Attributes", value: "Quick", compactValue: "Qck" },
     ],
     ranks: {
       novice: {
+        summary: "Cheap Shot · stun and follow-up attack",
         effects: [
           "Cheap Shot deals d6 damage and stuns on hit.",
           "The stun allows you to immediately make one more normal attack.",
@@ -288,6 +293,7 @@ const TRAIT_CARDS = {
         ],
       },
       adept: {
+        summary: [{ attribute: "Qck" }, ": trip or shove after a hit"],
         effects: [
           [
             QUICK,
@@ -305,6 +311,7 @@ const TRAIT_CARDS = {
         ],
       },
       master: {
+        summary: "Reaction · Riposte ignores armor",
         effects: [
           "A counterattack as a reaction deals d6 armor-ignoring damage each time the Master is targeted by a melee attack.",
         ],
@@ -321,20 +328,24 @@ const TRAIT_CARDS = {
     },
   },
   "mystical-tradition-order": {
+    shortName: "Order",
     ranks: {
       novice: {
+        summary: "Magic knowledge · learn Order magic",
         effects: [
           "Magic knowledge.",
           "The Order Initiate gains no permanent Corruption when learning Novice-tier spells and rituals of the academic tradition.",
         ],
       },
       adept: {
+        summary: "Limit temporary Corruption from Order magic",
         effects: [
           "Casting academic spells and rituals raises temporary Corruption by no more than one point.",
           "The full Order member gains no permanent Corruption when learning adept-tier spells of their tradition.",
         ],
       },
       master: {
+        summary: "Reroll duration or effectiveness of chained and mass spells",
         effects: [
           "The Senior Order Mage gains no permanent Corruption when learning master-tier spells of their tradition.",
           "Failed checks related to the duration or effectiveness of chained and mass spells may be rerolled.",
@@ -343,20 +354,24 @@ const TRAIT_CARDS = {
     },
   },
   "mystical-tradition-witches-circle": {
+    shortName: "Witches' Circle",
     ranks: {
       novice: {
+        summary: "Magic knowledge · learn wild magic",
         effects: [
           "Magic knowledge.",
           "The Witch Apprentice gains no permanent Corruption when learning Novice-tier spells and rituals of the wild tradition.",
         ],
       },
       adept: {
+        summary: "Limit temporary Corruption from wild magic",
         effects: [
           "Casting wild spells and rituals raises temporary Corruption by no more than one point.",
           "The Witch gains no permanent Corruption when learning Adept-tier spells of their tradition.",
         ],
       },
       master: {
+        summary: "Learn Master wild spells without permanent Corruption",
         effects: [
           "The Elder Witch of the Mists gains no permanent Corruption when learning master-tier spells of their wild tradition.",
         ],
@@ -365,7 +380,7 @@ const TRAIT_CARDS = {
   },
   anathema: {
     meta: [
-      { label: "Attributes", value: "Resolute" },
+      { label: "Attributes", value: "Resolute", compactValue: "Res" },
       {
         label: "Traditions",
         value: "Runes, Theurgy, Circle",
@@ -374,16 +389,19 @@ const TRAIT_CARDS = {
     ],
     ranks: {
       novice: {
+        summary: [{ attribute: "Res" }, ": dispel a spell on one creature or object"],
         effects: [
           "Resolute lets the mystic remove an ongoing effect of another caster's spell from themselves or from any other target.",
         ],
       },
       adept: {
+        summary: "Dispel from a whole group at once",
         effects: [
           "The spell may be used to dispel effects from a whole group of creatures or objects at once.",
         ],
       },
       master: {
+        summary: "Remove all magic in an area, summons included",
         effects: [
           "The Master may remove any magic from an area, including summoned creatures and magically created phenomena.",
         ],
@@ -406,29 +424,34 @@ const SIN_LEVELS = [
 
 /**
  * Fixed talent display data: no pricing or check-attribute formatting.
- * @type {Record<string, Pick<import("../../public/components/catalog-entry.mjs").TalentEntryView, "meta" | "cost" | "levels">>}
+ * @type {Record<string, Pick<import("../../public/components/catalog-entry.mjs").TalentEntryView, "meta" | "cost" | "levels"> & {summary: string}>}
  */
 const TALENT_CARDS = {
   cartographer: {
+    summary: "Free passage · +1 to navigation",
     cost: "5 / 10 / 15 XP",
     levels: BOON_LEVELS,
     meta: [{ label: "Attributes", value: "Quick" }],
   },
   contacts: {
+    summary: "Call on a helpful acquaintance",
     cost: "5 XP",
     levels: BOON_LEVELS.slice(0, 1),
     meta: [{ label: "Attributes", value: "Appealing" }],
   },
   damage: {
+    summary: "No spellcasting after shedding Corruption",
     cost: "+5 XP",
     levels: SIN_LEVELS,
   },
   deceiver: {
+    summary: "+1 to checks involving lies",
     cost: "5 / 10 / 15 XP",
     levels: BOON_LEVELS,
     meta: [{ label: "Attributes", value: "Appealing, Vigilant" }],
   },
   bloodthirst: {
+    summary: "Cannot spare an enemy after blood is drawn",
     cost: "+5 XP",
     levels: SIN_LEVELS,
     meta: [{ label: "Attributes", value: "Vigilant" }],

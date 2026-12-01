@@ -5,7 +5,8 @@
 Part 3a complete (2026-11-24).
 Part 3b complete (2026-11-26); metadata indentation refined to match
 the Figma entries (2026-12-01).
-Part 3c complete (2026-12-01).
+Parts 3c and 3d complete (2026-12-01). Part 3 is signed off;
+next is 4a — responsive geometry.
 Open items S and F are resolved.
 **Owner:** user (design authority, reviews every part in the browser,
 commits) + agent (CSS, the behaviour the design adds, browser checks)
@@ -152,12 +153,10 @@ Moved from the parent's step 2c:
 - **Counter markup and motion** (design D24): one cross-fading element or
   two (old slides left, "→ new" fades in). The choice follows the markup;
   settle in part 1.
-- **Tooltip route** (design D17): Popover API + CSS anchor positioning;
-  check `popover="hint"` / `interestfor` support in part 3 and choose
-  the implementation that meets the agreed hover / focus / touch
-  behaviour.
-- **Long Traditions value** in the 192 preview card (design D34): wrap or
-  truncate (Figma truncates, keeping the mark); settle in part 3.
+- **Tooltip route** (design D17): implemented in 3d with hint popovers,
+  native interest on hover / focus, tap toggling and CSS anchor positioning.
+- **Long Traditions value** in the 192 px preview (design D34): follow
+  Figma and truncate the value only; keep the mark visible and operable.
 - **Search focus across refocus** (exploration, raised by the user
   2026-11-23); settle in 5b. Keep the refocus behaviour, but let the
   focused search look persist through quick actions. Every control that
@@ -463,6 +462,9 @@ substeps. Substeps run in the listed order.
   unavailable ranks remain readable and focusable but cannot be selected;
   tooltips open on hover / focus / tap, stay while hovered and dismiss
   with Escape without closing the picker.
+  > ✅ **Completed 2026-12-01.**
+  > Divergences from the text above: none beyond those recorded under
+  > 3a–3d. The user approved the final previews and tooltip interactions.
   - **3a — Trait cards.** Build reusable trait presentation, including
     the stacked ranks, selected / included / unavailable states,
     action and meta lines, and outside-traditions badge.
@@ -729,6 +731,36 @@ substeps. Substeps run in the listed order.
     the tooltip implementation. **Done when:** previews match the
     frames; tooltips work on hover / focus / tap, remain while hovered,
     and dismiss independently of the picker with Escape.
+
+    > ✅ **Completed 2026-12-01.**
+    > Divergences from the text above: none. Long Traditions values
+    > truncate without hiding the mark. The user signed off and committed
+    > the implementation (`7dc9158`).
+
+    The three preview renderers take display data, not raw catalog rules.
+    Grade and level discs are inert. Action names and outside-traditions
+    marks are real buttons; tapping them does not select the entry.
+    Native `interestfor` and `popovertarget` share one glass hint. For
+    browsers without interest invokers, pointer and focus listeners supply
+    the hover/focus path. The dialog consumes Escape while a hint is open:
+    otherwise Canary can close both layers after hover without a click.
+
+    Chrome Canary, 1264 × 864: all 31 fixture choices exercised. Trait
+    previews measured 192 × 236 (78 px head, three 42 px rows); talent
+    and ritual previews measured 192 × 60. Anathema's 135 px Traditions
+    value truncated in a 100 px text slot without shrinking the 16 × 21
+    mark. Checked pointer transfer onto the hint, keyboard focus / Escape,
+    and selection with an unavailable rank. In a touch-emulated context,
+    one tap opened a hint, a second tap or a tap elsewhere inside the
+    dialog closed it, and tapping ordinary rank text still selected it.
+    The badge hint fit a 320 px viewport at 288 px wide; that is a hint
+    check, not sign-off on the responsive picker or on-screen keyboard.
+
+    Local review captures: [trait](../../.playwright-mcp/3d-traits.png),
+    [talent](../../.playwright-mcp/3d-talents.png),
+    [ritual with mark](../../.playwright-mcp/3d-ritual-mark.png),
+    [action hint](../../.playwright-mcp/3d-action-hint.png),
+    [truncated spell traditions and hint](../../.playwright-mcp/3d-spell-hint.png).
 - **Part 4 — Layouts.** Slim aside, one column, short windows, touch and
   the on-screen keyboard (DS §responsive; design D32, D33). Implement
   the filter toggle with active-chip count and accessible name, the
@@ -796,9 +828,8 @@ The parent's step-2c gate, owned here:
 
 ## References to sweep on completion
 
-- `TODO(picker-tooltips)` in `public/components/catalog-entry.mjs`:
-  `ActionLine.description` and the outside-traditions mark in
-  `renderMeta`; implement and remove both in **3d**.
+- No outstanding code-side TODOs owned by this plan; both picker-tooltip
+  sites were implemented in 3d.
 - `TODO(trait-recall)` in `catalog-dialog.mjs` cites the roadmap item,
   not this plan, and stays.
 
@@ -811,11 +842,11 @@ The parent's step-2c gate, owned here:
 - [x] Part 2 — Aside
   - [x] 2a — Search and filters
   - [x] 2b — Preview area and messages
-- [ ] Part 3 — Card skeletons
+- [x] Part 3 — Card skeletons
   - [x] 3a — Trait cards
   - [x] 3b — Talent cards
   - [x] 3c — Ritual cards
-  - [ ] 3d — Compact previews and tooltips
+  - [x] 3d — Compact previews and tooltips
 - [ ] Part 4 — Layouts
   - [ ] 4a — Responsive geometry
   - [ ] 4b — Filter and preview controls

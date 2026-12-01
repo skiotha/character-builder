@@ -1,8 +1,11 @@
 import { openCatalogDialog } from "/components/catalog-dialog.mjs";
 import {
   renderRitualEntry,
+  renderRitualPreview,
   renderTalentEntry,
+  renderTalentPreview,
   renderTraitEntry,
+  renderTraitPreview,
 } from "/components/catalog-entry.mjs";
 
 import {
@@ -132,23 +135,28 @@ function buildRitualCard(entry, select, selection) {
   return element;
 }
 
-function buildPreview(selection) {
-  const preview = document.createElement("article");
-  preview.className = "fixture-card";
-  const heading = document.createElement("h4");
-  heading.textContent = selection.entry.name;
-  preview.append(heading);
-
-  const detail = Object.entries(selection.detail)
-    .map(([key, value]) => `${key}: ${value}`)
-    .join(" · ");
-  if (detail) {
-    const selected = document.createElement("p");
-    selected.textContent = detail;
-    preview.append(selected);
+function buildPreview({ entry, detail }) {
+  if (catalog === "traits") {
+    const card = TRAIT_CARDS[entry.id];
+    return renderTraitPreview({
+      kind: entry.source,
+      name: card.shortName ?? entry.name,
+      meta: card.meta?.map((line) => ({
+        ...line, value: line.compactValue ?? line.value,
+      })),
+      ranks: entry.tiers.map((tier) => ({
+        tier, label: TRAIT_RANKS[tier].label, summary: card.ranks[tier].summary,
+      })),
+    }, detail.tier);
   }
-
-  return preview;
+  if (catalog === "talents") {
+    const card = TALENT_CARDS[entry.id];
+    return renderTalentPreview(
+      { kind: entry.source, name: entry.name, summary: card.summary },
+      card.levels.find(({ level }) => level === detail.level),
+    );
+  }
+  return renderRitualPreview(entry.name, RITUAL_CARDS[entry.id].meta[0]);
 }
 
 /**
