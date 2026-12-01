@@ -727,8 +727,10 @@
     @scope (dialog.catalog-dialog) {
       /* DS §controls: label / value groups. */
       .entry-meta {
+        --entry-meta-label-min: calc(65rem / 16);
+
         display: grid;
-        grid-template-columns: max-content minmax(0, 1fr);
+        grid-template-columns: minmax(var(--entry-meta-label-min), max-content) minmax(0, 1fr);
         gap: var(--block-tight-pad) 0.75rem;
 
         > dt {
@@ -738,7 +740,7 @@
 
         svg {
           inline-size: 1rem;
-          block-size: 1.3125rem;
+          block-size: 1lh;
           margin-inline-start: 0.75rem;
           color: var(--icon-alert);
           vertical-align: top;
@@ -902,7 +904,7 @@
           > svg {
             flex: none;
             inline-size: 1rem;
-            block-size: 1.3125rem;
+            block-size: 1lh;
             color: var(--icon-marker);
           }
         }

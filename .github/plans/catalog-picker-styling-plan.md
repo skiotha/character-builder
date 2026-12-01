@@ -3,8 +3,8 @@
 **Status:** active — Part 0 complete (2026-11-17). Part 1 complete
 (2026-11-20). Part 2 complete (2026-11-23).
 Part 3a complete (2026-11-24).
-Part 3b complete (2026-11-26); metadata label-width difference accepted
-as a documented visual divergence.
+Part 3b complete (2026-11-26); metadata indentation refined to match
+the Figma entries (2026-12-01).
 Open items S and F are resolved.
 **Owner:** user (design authority, reviews every part in the browser,
 commits) + agent (CSS, the behaviour the design adds, browser checks)
@@ -225,6 +225,14 @@ Moved from the parent's step 2c:
   (local, gitignored; the latter is clipped at the enclosing scrollport,
   but shows the complete header).
 
+  ✅ _Description synced 2026-12-01 at the user's request._
+  `Molecules/Meta line` (`1504:299`) now distinguishes entry metadata's
+  65 px minimum from compact cards' content-sized columns, per DS
+  §controls. It names the component-scoped CSS property and the
+  line-height-relative mark box. A follow-up read verified the saved
+  description and unchanged geometry; no drawings or Figma variables
+  were changed.
+
 ## Decisions log
 
 - **2026-11-17 — Skeleton boundary approved.** Reusable presentation
@@ -300,6 +308,17 @@ Moved from the parent's step 2c:
   long-name example: an entry without meta lines drops the group and its
   gap. Figma was synced the same day (see "Browser results back into
   Figma" above).
+- **2026-12-01 — Entry metadata indentation restored.** Supersedes the
+  accepted 3b label-width divergence: the user prefers the indentation in
+  the talent and ritual designs. Entry metadata reserves a 65 px minimum
+  label column (4.0625rem), growing with longer labels; the 12 px gap and
+  zero padding stay unchanged. DS §controls owns the revised rule.
+- **2026-12-01 — Sizing intent made explicit.** The entry minimum is
+  named `--entry-meta-label-min`, with `calc(65rem / 16)` showing the
+  conversion. Metadata and trait action marks use `1lh` rather than a
+  duplicated 21 px height. DS §tokens distinguishes standard scale steps
+  from typography and documented text-measured component dimensions.
+  The full token-system rework remains deferred.
 
 ## Steps
 
@@ -515,12 +534,12 @@ substeps. Substeps run in the listed order.
     >   Later whole-card clicks preserve the chosen level; only explicit
     >   radio selection changes it. This replaces the initial disc-only
     >   behavior at the user's request.
-    > - Figma's Cartographer Attributes label is fixed at 65 px, while
-    >   code follows DS §controls / design D27 and sizes the column to its
-    >   60.15 px text. Both have zero padding and a 12 px gap. The user
-    >   reviewed and accepted the browser result; this small visual
-    >   difference is recorded, not a blocker or a change to the sizing
-    >   rule.
+    > - **Metadata amendment (2026-12-01):** the user reconsidered the
+    >   accepted label-width divergence. Entry metadata now reserves a
+    >   65 px minimum column, matching the Figma talent and ritual
+    >   indentation while allowing longer labels to expand it. The
+    >   12 px gap and zero padding remain. DS §controls supersedes
+    >   design D27's content-only column for picker entries.
     > - Talent dividers follow their denser approved frames: 32 px before
     >   the divider, no extra gap after it, and no trailing divider.
     >   Trait divider spacing remains unchanged.
@@ -530,22 +549,49 @@ substeps. Substeps run in the listed order.
     >   fixtures, not domain calculations.
     >
     > Compact previews and tooltips stay in **3d**, responsive geometry
-    > and enlarged touch targets in **4a / 4c**. No Figma changes were
-    > needed for this step. Part 3 remains open for **3c–3d**.
+    > and enlarged touch targets in **4a / 4c**. No Figma geometry changes
+    > were needed for this step. Part 3 remains open for **3c–3d**.
 
-    **Accepted visual divergence — metadata label width (2026-11-26).**
+    **Metadata label width — review history (2026-11-26; amended 2026-12-01).**
     This is not missing padding: the approved Cartographer instance's Attributes
     row (`I1658:10183;1654:3485`) has zero padding and a 12 px column gap,
     like the browser. Its right-aligned Label node
     (`I1658:10183;1654:3485;1504:295`) is fixed at 65 px, so the value
-    starts 77 px from the row's left edge. The browser's `max-content`
-    column is 60.15 px and the value starts at 72.15 px.
+    starts 77 px from the row's left edge. The original browser
+    `max-content` column was 60.15 px and the value started at 72.15 px.
     DS §controls, design D27 and `Molecules/Meta line`'s description all
-    specify content-sized labels, with no unused indent for a single
-    row. The drawn instance disagrees with those instructions. The
+    specified content-sized labels, with no unused indent for a single
+    row. The drawn instance disagreed with those instructions. The
     earlier geometry check covered row heights but missed this horizontal
-    mismatch. The user reviewed the browser result and approved closing
-    3b without changing the existing content-sized label rule.
+    mismatch. The user initially accepted it, then chose to restore the
+    Figma indentation on 2026-12-01. The shared entry grid now uses a
+    minimum rather than a rigid width: short labels retain the intended
+    indent; longer labels still share a column sized to their content.
+    The ritual variants' Traditions rows (`1672:3610`, `1672:3622`) also
+    use a 65 px right-aligned label column and a 12 px gap with zero
+    padding. Their upcoming renderer can reuse the same `entry-meta`
+    styling; no ritual rendering or compact previews were added here.
+
+    > ✅ **Completed 2026-12-01.** Divergences from the text above:
+    > entry label sizing is now a minimum, not content-only or fixed.
+    > The minimum is a named component property; text-aligned marks
+    > derive their height from line-height. The browser and Figma
+    > description are now in sync; the drawings remain unchanged.
+
+    Metadata follow-up verification (Chrome Canary 160.0.8194.0,
+    2026-12-01): talent labels occupy 65 px, values begin at 77 px,
+    and Attributes has a 4.85 px text indent with zero padding.
+    Trait two-row groups retain their 46 px height and aligned values;
+    metadata-free entries still omit the group. Temporary 240 px card
+    probes confirmed wrapped values without overflow, longer English
+    and Cyrillic labels expanding the column, and proportional sizing
+    with a 20 px root font. A Traditions-row probe uses the same 65 px
+    minimum. Talent body clicks, radio keyboard selection and filtering
+    retain their behavior.
+    The clarity pass retained these default measurements. Additional
+    browser probes confirmed that both metadata and trait action mark
+    boxes follow a changed body line-height and a larger root font,
+    with the original settings restored afterward.
 
     Browser verification (Chrome Canary 160.0.8184.0, 2026-11-26):
     1264 × 864 viewport, 1200 × 800 dialog, 657.2 px entry width
@@ -691,7 +737,7 @@ The parent's step-2c gate, owned here:
   - [x] 2b — Preview area and messages
 - [ ] Part 3 — Card skeletons
   - [x] 3a — Trait cards
-  - [x] 3b — Talent cards / TODO: Recorded divergence tied to sizing differences in Figma and browsers is to be discussed and assessed
+  - [x] 3b — Talent cards
   - [ ] 3c — Ritual cards
   - [ ] 3d — Compact previews and tooltips
 - [ ] Part 4 — Layouts

@@ -18,8 +18,11 @@ before driving creation / edit flows.
 3. Navigate there with Playwright or built-in browser tools and apply the check that matches the change:
    - **Styling / templates / layout** — screenshot (or visual snapshot) of the affected region; compare against the intended look; note overlaps, clipping, or broken hierarchy.
    - **Behaviour / interaction** — drive the real control path (click, type, submit, open/close dialog, navigate) and confirm the observable outcome.
-4. Report what was tried and what was observed. If Playwright MCP was expected to be used but was
-   unavailable, say so and fall back to the IDE browser tools, still targeting the affected view.
+4. Briefly summarize the affected view, what was exercised and the outcome.
+   Omit routine Playwright operations, scripts and raw logs from the chat
+   summary unless requested or needed to explain a failure. If Playwright
+   MCP was expected but unavailable, say so and fall back to the IDE
+   browser tools, still targeting the affected view.
 
 ## Out of scope (temporarily)
 

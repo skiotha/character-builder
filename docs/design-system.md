@@ -96,13 +96,21 @@ keep the reasoning behind each choice; this document keeps the rule.
   Figma changes one CSS line and no name.
 - **`1rem` = the browser default (16 px).** No root `font-size` tricks
   (no 62.5 %, no viewport clamp), so the reader's font-size setting and
-  zoom work. Sizes are authored in rem.
-- **A 4 px scale.** Spacing, radii and sizes sit on multiples of 4 px
-  (`0.25rem`). Named spacing steps: 8 / 16 / 24 / 32 / 48 / 80, plus a
-  tight 4 for rows inside one block.
+  zoom work. Sizes are authored in rem; dimensions tied to text
+  line-height use `lh`. An explicit design measurement may keep its
+  conversion visible with `calc()` — e.g. `calc(65rem / 16)` is
+  `4.0625rem`, not a fixed 65 px at every reader font size.
+- **A 4 px scale.** Spacing, radii and standard component sizes sit on
+  multiples of 4 px (`0.25rem`). Named spacing steps: 8 / 16 / 24 / 32 /
+  48 / 80, plus a tight 4 for rows inside one block. Typography and
+  explicitly documented text-measured component dimensions may fall
+  outside the scale: derive text-aligned dimensions from line-height,
+  and name component constraints by role rather than inventing spacing
+  steps for them. Do not round them just to force a scale match.
 - **Old CSS values are not binding.** A design may add a token whenever
-  the existing ones don't fit, on the 4 px scale, in Figma (`Primitives` /
-  `Semantic` and the `Foundations` sheet) and in CSS together.
+  the existing ones don't fit, following the scale and exceptions above,
+  in Figma (`Primitives` / `Semantic` and the `Foundations` sheet) and in
+  CSS together.
 
 ### DS §palette — one owner per role
 
@@ -252,9 +260,17 @@ mark, text) always carries it too.
 - **Scrollbars use the standard properties only** (`scrollbar-width:
   thin`, a yellow thumb on a transparent track, `scrollbar-gutter:
   stable` so content doesn't shift), never `::-webkit-scrollbar`.
-- **Label / value groups** are one `<dl>` grid whose label column is as
-  wide as the group's longest label (`max-content`), labels right-aligned,
-  rows 4 px apart, so a single row has no stray indent.
+- **Label / value groups** are one `<dl>` grid with right-aligned labels
+  sharing a column that grows to fit the group's longest label. Rows are
+  4 px apart. Picker entries define the component-scoped property
+  `--entry-meta-label-min: calc(65rem / 16)` (**4.0625rem; 65 px at the
+  default 16 px root**) for that column, with a **0.75rem (12 px)** gap
+  before the value. The grid is
+  `minmax(var(--entry-meta-label-min), max-content) minmax(0, 1fr)`.
+  This reproduces the talent and ritual designs' indentation without
+  padding; longer labels expand the shared column instead of being forced
+  into a fixed width. The minimum applies to entry metadata, not compact
+  preview cards; it is a component constraint, not a general spacing step.
   Trait entries with no metadata omit the group and its spacing rather
   than reserving an empty slot (in Figma, turn `Organisms/Trait entry`'s
   `Meta` property off).
@@ -347,6 +363,11 @@ folders, without an `icon-` prefix:
 The cleaner picks its colour mode from the folder and file name, and
 rejects any colour outside the palette. `test/svg-assets.test.mts` fails
 on any asset the cleaner would still change.
+
+**Text-aligned marks.** Picker metadata and trait action marks occupy
+`1rem`-wide, `1lh`-high boxes. Their height follows the inherited body
+line-height (21 px at the default 14 px / 1.5 typography), rather than
+duplicating it as an independent size.
 
 **Placeholders ship until a drawing exists.** Each drawing replaces its
 placeholder file at the same slot size. Design-only placeholders (dashed

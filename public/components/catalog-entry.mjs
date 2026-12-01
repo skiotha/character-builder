@@ -234,8 +234,8 @@ export function renderTalentEntry(view, { selectedLevel = null, onSelect }) {
 }
 
 /**
- * Build the label / value fact lines as one `<dl>` grid, so the labels
- * share the width of the longest one (DS §controls).
+ * Build the label / value fact lines as one `<dl>` grid with a shared,
+ * right-aligned label column (DS §controls).
  * @param {MetaLine[]} lines
  * @returns {HTMLDListElement}
  */
