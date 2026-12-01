@@ -187,8 +187,8 @@ mark, text) always carries it too.
   - icon buttons → the glyph grows (×1.25) inside its click area. Hover
     doesn't scale, so focus can't be mistaken for hover;
   - talent level radios → a hand-drawn underline beneath the disc,
-    without rotation while focused; a single-level talent's name button
-    uses the text-button underline;
+    without rotation while focused; single-level talent and untiered
+    ritual name buttons use the text-button underline;
   - text fields → the field grows, its top line turns red, and it fills
     yellow with black text.
 - **Invalid** text fields (filled only) pulse yellow ↔ red; under
@@ -255,6 +255,16 @@ mark, text) always carries it too.
   disc colours identify the included levels. Costs are caller-formatted
   cumulative values, with sins' gains in amethyst. The primary action
   reads "Take".
+- **Ritual entries:** one name button and whole-card click forwarding,
+  without level controls. Click, Enter and Space select without committing
+  or toggling the choice off; text selection must not choose an entry.
+  The name is amethyst and a yellow bar identifies the selected entry.
+  The body carries the description and Traditions metadata, including a
+  caller-supplied outside-traditions mark; there is no Attributes row.
+  Availability remains caller-owned: excluded entries are absent, while
+  a capacity block leaves entries selectable and disables the footer's
+  "Learn" action with its reason. Counts and the "free" summary are display
+  inputs, not calculations performed by the entry.
 - **Red never means "clickable"**: it already means focus and alert.
   Interactivity shows through shape, hover motion and the pointer.
 - **Scrollbars use the standard properties only** (`scrollbar-width:

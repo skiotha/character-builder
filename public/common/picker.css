@@ -204,7 +204,7 @@
             padding-block-start: var(--block-outer-pad);
             border-block-start: var(--border-width) solid var(--border-decor);
 
-            &:has(> .talent-entry) {
+            &:has(> .talent-entry, > .ritual-entry) {
               padding-block-start: 0;
             }
           }
@@ -936,24 +936,12 @@
         }
       }
 
-      .talent-entry {
-        --entry-name: var(--text-kind-a);
-        --entry-disc: var(--grade-kind-a);
-        --grade-disc: var(--grade-unlearned);
-        --grade-letter: var(--grade-on-unlearned);
+      .talent-entry,
+      .ritual-entry {
         display: flex;
         flex-direction: column;
         gap: 0.75rem;
         cursor: pointer;
-
-        &[data-kind="sin"] {
-          --entry-name: var(--text-kind-b);
-          --entry-disc: var(--grade-kind-b);
-
-          [data-part="cost"] {
-            color: var(--text-kind-b);
-          }
-        }
 
         > h3 {
           color: var(--entry-name);
@@ -1002,6 +990,40 @@
           background: var(--border-default);
         }
 
+        button:focus-visible::after,
+        label:has(:focus-visible)::after {
+          content: "";
+          position: absolute;
+          inset-inline: 0;
+          inset-block-start: 100%;
+          block-size: 0.75rem;
+          background: var(--state-focus);
+          mask: url("/assets/strokes/focus-underline-1.svg") center / 100% 100%
+            no-repeat;
+          pointer-events: none;
+        }
+      }
+
+      .ritual-entry {
+        --entry-name: var(--text-kind-b);
+        overflow-wrap: anywhere;
+      }
+
+      .talent-entry {
+        --entry-name: var(--text-kind-a);
+        --entry-disc: var(--grade-kind-a);
+        --grade-disc: var(--grade-unlearned);
+        --grade-letter: var(--grade-on-unlearned);
+
+        &[data-kind="sin"] {
+          --entry-name: var(--text-kind-b);
+          --entry-disc: var(--grade-kind-b);
+
+          [data-part="cost"] {
+            color: var(--text-kind-b);
+          }
+        }
+
         [data-part="levels"] {
           display: flex;
           align-items: center;
@@ -1046,19 +1068,6 @@
               cursor: inherit;
             }
           }
-        }
-
-        button:focus-visible::after,
-        label:has(:focus-visible)::after {
-          content: "";
-          position: absolute;
-          inset-inline: 0;
-          inset-block-start: 100%;
-          block-size: 0.75rem;
-          background: var(--state-focus);
-          mask: url("/assets/strokes/focus-underline-1.svg") center / 100% 100%
-            no-repeat;
-          pointer-events: none;
         }
 
         &[data-single-level] {

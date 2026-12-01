@@ -5,6 +5,7 @@
 Part 3a complete (2026-11-24).
 Part 3b complete (2026-11-26); metadata indentation refined to match
 the Figma entries (2026-12-01).
+Part 3c complete (2026-12-01).
 Open items S and F are resolved.
 **Owner:** user (design authority, reviews every part in the browser,
 commits) + agent (CSS, the behaviour the design adds, browser checks)
@@ -232,6 +233,16 @@ Moved from the parent's step 2c:
   line-height-relative mark box. A follow-up read verified the saved
   description and unchanged geometry; no drawings or Figma variables
   were changed.
+
+  ✅ _Description synced 2026-12-01 at the user's request._
+  `Organisms/Ritual entry` (`1672:3599`) now describes its untiered
+  Default / Selected states, amethyst name, yellow selection bar,
+  Traditions metadata and caller-supplied outside-traditions mark,
+  replacing the inherited talent-kind / level-picking wording. It also
+  records whole-entry / keyboard selection, caller-owned availability
+  and the footer's capacity guard. A follow-up read verified the exact
+  saved description and unchanged component properties, variants and
+  geometry. No drawings or Figma variables were changed.
 
 ## Decisions log
 
@@ -648,6 +659,71 @@ substeps. Substeps run in the listed order.
     traditions, availability and long-content cases.
     **Done when:** ritual fixtures match their frames and selection /
     capacity-blocked cases work without domain calculations.
+
+    > ✅ **Completed 2026-12-01.**
+    > Divergences from the text above:
+    >
+    > - "Availability" follows the existing parent contract: callers
+    >   exclude entries; capacity blocks **Learn**, not browsing or
+    >   selection. There is no invented disabled-ritual variant. The
+    >   library has Default / Selected states; the gallery's
+    >   "Unavailable rank" scenario remains trait-specific.
+
+    The user reviewed and approved the ritual entries in the browser on
+    2026-12-01. The description-only Figma follow-up is also complete
+    (see **Browser results back into Figma** above). Compact previews
+    and tooltips remain scoped to **3d**, responsive / touch work to
+    **4a–4c**, and the cross-dialog state / motion sweep to **5a–5b**.
+
+    Implemented `renderRitualEntry` in
+    `public/components/catalog-entry.mjs`, reusing the metadata and
+    text-selection-safe body-click helpers. The native name button
+    exposes selected state and keyboard focus; repeated selection does
+    not toggle the choice off. The untiered renderer receives display
+    inputs only, with no price, tradition-membership or capacity
+    calculations. Talent / ritual title, body-bar and focus styles are
+    shared; ritual names use amethyst, with the shared metadata label
+    column and line-height-relative mark.
+
+    The gallery now includes the approved Fata Morgana, Fire Stories,
+    Fleshcraft, Foresight and Form entries, plus the existing long-name
+    Rite of Opening and Rite of Sealing and long-description Telepathic
+    Interrogation. Explicit Order-character fixtures mark Fire Stories,
+    Fleshcraft and the Rite as outside traditions; the mark is
+    informational, not an eligibility restriction.
+
+    Browser verification (Chrome Canary, 1264 × 864 viewport,
+    1200 × 800 dialog): all five approved entries measure 123.8 px of
+    content against Figma's 124 px. Their 40.8 px names differ from
+    Figma's 41 px by the established browser font-rendering difference;
+    body height 71 px, title-to-body gap 12 px, content indent 16 px,
+    metadata label minimum 65 px and row height 21 px match. Dividers
+    retain the 32 px preceding gap between visible entries, without a
+    trailing divider.
+
+    All seven choices, repeated clicks, text dragging, Enter / Space,
+    focus restoration and the underline passed. Search, no matches /
+    Clear filters, selection retained while hidden and Enter-in-search
+    safety passed. Capacity-blocked browsing preserves selection and
+    projects 3 → 4 / 3 while Learn stays guarded; successful Learn
+    closes and returns the dialog's single-selection array with empty
+    ritual detail (`[{ entry, detail: {} }]`). Caller exclusion was
+    checked separately. Long / unbroken content, literal text,
+    empty metadata, reduced motion and local mark / underline assets
+    were exercised.
+
+    Shared-style regression checks retained trait geometry and
+    unavailable-rank guards, and talent geometry, keyboard radios,
+    selected-level preservation on body clicks and single-level
+    selection. Typecheck and 70 targeted fixture / ADR-anchor checks
+    passed.
+
+    Local review captures (gitignored, not regression baselines):
+    [desktop](../../.playwright-mcp/3c-ritual-desktop.png),
+    [long content](../../.playwright-mcp/3c-ritual-long-content.png),
+    [keyboard focus](../../.playwright-mcp/3c-ritual-focus.png),
+    [capacity blocked](../../.playwright-mcp/3c-ritual-limit.png).
+
   - **3d — Compact previews and tooltips.** Build the real compact
     previews for all three catalogs, settle long Traditions text and
     the tooltip implementation. **Done when:** previews match the
@@ -738,7 +814,7 @@ The parent's step-2c gate, owned here:
 - [ ] Part 3 — Card skeletons
   - [x] 3a — Trait cards
   - [x] 3b — Talent cards
-  - [ ] 3c — Ritual cards
+  - [x] 3c — Ritual cards
   - [ ] 3d — Compact previews and tooltips
 - [ ] Part 4 — Layouts
   - [ ] 4a — Responsive geometry

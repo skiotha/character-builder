@@ -115,6 +115,46 @@ const TALENT_ENTRIES = [
 /** @type {CatalogFixture[]} */
 const RITUAL_ENTRIES = [
   {
+    id: "fata-morgana",
+    name: "Fata Morgana",
+    description:
+      "Makes a created landscape real: the mystic can impose new geography on an area or raise a temporary structure for one month. Performing it costs 1 experience.",
+    traditions: ["order"],
+    tags: ["magic", "order", "summoning", "support"],
+  },
+  {
+    id: "fire-stories",
+    name: "Fire Stories",
+    description:
+      "Uses ashes to show what exactly burned and how it happened, letting the mystic witness scenes of the fire and the people who were present.",
+    traditions: ["tribe"],
+    tags: ["magic", "tribe"],
+  },
+  {
+    id: "fleshcraft",
+    name: "Fleshcraft",
+    description:
+      "Turns the mystic’s hands into tools of flesh and lets them add or remove monstrous traits from a victim at the cost of Corruption.",
+    traditions: ["sorcery"],
+    tags: ["magic", "sorcery", "transformation", "corruption"],
+  },
+  {
+    id: "foresight",
+    name: "Foresight",
+    description:
+      "Allows the mystic to watch and hear events in a place they have previously visited. It is blocked by protective rituals and can be noticed by those versed in soothsaying.",
+    traditions: ["order"],
+    tags: ["magic", "order"],
+  },
+  {
+    id: "form",
+    name: "Form",
+    description:
+      "Places a lasting illusory guise on the mystic or an ally for one week. The guise changes appearance and apparent height, but not attributes, abilities, or actual size.",
+    traditions: ["order"],
+    tags: ["magic", "order", "transformation"],
+  },
+  {
     id: "rite-of-opening-and-sealing",
     name: "Rite of Opening and Rite of Sealing",
     description:
@@ -395,6 +435,39 @@ const TALENT_CARDS = {
   },
 };
 
+/**
+ * @typedef {object} RitualCardFixture
+ * @property {Array<{ label: string, value: string, outsideTraditions?: boolean }>} meta
+ */
+
+/**
+ * Caller-formatted traditions for the gallery's Order character.
+ * @type {Record<string, RitualCardFixture>}
+ */
+const RITUAL_CARDS = {
+  "fata-morgana": {
+    meta: [{ label: "Traditions", value: "Order" }],
+  },
+  "fire-stories": {
+    meta: [{ label: "Traditions", value: "Tribe", outsideTraditions: true }],
+  },
+  fleshcraft: {
+    meta: [{ label: "Traditions", value: "Sorcery", outsideTraditions: true }],
+  },
+  foresight: {
+    meta: [{ label: "Traditions", value: "Order" }],
+  },
+  form: {
+    meta: [{ label: "Traditions", value: "Order" }],
+  },
+  "rite-of-opening-and-sealing": {
+    meta: [{ label: "Traditions", value: "Sirens", outsideTraditions: true }],
+  },
+  "telepathic-interrogation": {
+    meta: [{ label: "Traditions", value: "Order" }],
+  },
+};
+
 const CATALOG_TITLES = {
   traits: "Traits",
   talents: "Talents",
@@ -524,6 +597,26 @@ const PICKER_PRESENTATIONS = {
     emptyHint: "Select a ritual to learn.",
     blocked: { before: "3", after: "4", limit: "3", projection: "over" },
     choices: {
+      "fata-morgana:entry": {
+        after: "2",
+        summary: "Fata Morgana — free",
+      },
+      "fire-stories:entry": {
+        after: "2",
+        summary: "Fire Stories — free",
+      },
+      "fleshcraft:entry": {
+        after: "2",
+        summary: "Fleshcraft — free",
+      },
+      "foresight:entry": {
+        after: "2",
+        summary: "Foresight — free",
+      },
+      "form:entry": {
+        after: "2",
+        summary: "Form — free",
+      },
       "rite-of-opening-and-sealing:entry": {
         after: "2",
         summary: "Rite of Opening and Rite of Sealing — free",
@@ -562,6 +655,7 @@ export {
   CATALOG_FIXTURES,
   CATALOG_TITLES,
   PICKER_PRESENTATIONS,
+  RITUAL_CARDS,
   SCENARIOS,
   TALENT_CARDS,
   TRAIT_CARDS,

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import {
   CATALOG_FIXTURES,
   PICKER_PRESENTATIONS,
+  RITUAL_CARDS,
   TALENT_CARDS,
   TRAIT_CARDS,
   TRAIT_RANKS,
@@ -195,6 +196,37 @@ describe("catalog picker gallery fixtures", () => {
           `${key} card and footer agree`,
         );
       }
+    }
+  });
+
+  it("ritual cards cover the fixture traditions, badges and footer labels", () => {
+    const presentations = new Map(
+      Object.entries(PICKER_PRESENTATIONS.rituals.choices),
+    );
+    assert.deepEqual(
+      Object.keys(RITUAL_CARDS).sort(),
+      CATALOG_FIXTURES.rituals.map((fixture) => fixture.id).sort(),
+    );
+    for (const fixture of CATALOG_FIXTURES.rituals) {
+      const card = RITUAL_CARDS[fixture.id]!;
+      const source = references.get("ritual")!.get(fixture.id)!;
+      const traditions = source.traditions!;
+      assert.deepEqual(
+        card.meta,
+        [{
+          label: "Traditions",
+          value: traditions.map(
+            (tradition) => tradition[0]!.toUpperCase() + tradition.slice(1),
+          ).join(", "),
+          ...(traditions.includes("order") ? {} : { outsideTraditions: true }),
+        }],
+        `${fixture.id} traditions for the Order gallery character`,
+      );
+      assert.equal(
+        presentations.get(`${fixture.id}:entry`)?.summary,
+        `${fixture.name} — free`,
+        `${fixture.id} entry and footer agree`,
+      );
     }
   });
 });

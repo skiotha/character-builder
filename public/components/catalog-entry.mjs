@@ -22,6 +22,10 @@
  * Clicking elsewhere in an unselected multi-level entry picks its first
  * level; whole-card clicks never replace an already selected level.
  * Costs and gains are display strings supplied by the caller.
+ *
+ * Ritual entry: an untiered name button, description and traditions.
+ * Whole-card clicks select without toggling off; eligibility and capacity
+ * remain the caller/dialog's responsibility.
  */
 
 const TIER_ICONS = {
@@ -229,6 +233,47 @@ export function renderTalentEntry(view, { selectedLevel = null, onSelect }) {
   content.append(row, description);
   if (view.meta?.length) content.append(renderMeta(view.meta));
   body.append(content);
+  entry.append(name, body);
+  return entry;
+}
+
+/**
+ * @typedef {object} RitualEntryView
+ * @property {string} name
+ * @property {string} description
+ * @property {MetaLine[]} [meta] - Caller-formatted traditions and badge state
+ */
+
+/**
+ * Build an untiered ritual entry. Its name button and whole-card clicks
+ * select the entry; Enter and Space never commit the dialog.
+ * @param {RitualEntryView} view
+ * @param {{ selected?: boolean, onSelect: () => void }} options
+ * @returns {HTMLElement}
+ */
+export function renderRitualEntry(view, { selected = false, onSelect }) {
+  const entry = document.createElement("article");
+  entry.className = "ritual-entry";
+  if (selected) entry.dataset.selected = "";
+
+  const name = document.createElement("h3");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = view.name;
+  button.setAttribute("aria-pressed", String(selected));
+  button.addEventListener("click", () => onSelect());
+  name.append(button);
+  forwardClicks(entry, button);
+
+  const body = document.createElement("div");
+  body.dataset.part = "body";
+  const content = document.createElement("div");
+  const description = document.createElement("p");
+  description.textContent = view.description;
+  content.append(description);
+  if (view.meta?.length) content.append(renderMeta(view.meta));
+  body.append(content);
+
   entry.append(name, body);
   return entry;
 }

@@ -1,10 +1,15 @@
 import { openCatalogDialog } from "/components/catalog-dialog.mjs";
-import { renderTalentEntry, renderTraitEntry } from "/components/catalog-entry.mjs";
+import {
+  renderRitualEntry,
+  renderTalentEntry,
+  renderTraitEntry,
+} from "/components/catalog-entry.mjs";
 
 import {
   CATALOG_FIXTURES,
   CATALOG_TITLES,
   PICKER_PRESENTATIONS,
+  RITUAL_CARDS,
   TALENT_CARDS,
   TRAIT_CARDS,
   TRAIT_RANKS,
@@ -19,7 +24,7 @@ import {
 const INITIAL_CHOICES = new Map([
   ["traits", "acrobatics:adept"],
   ["talents", "cartographer:2"],
-  ["rituals", "rite-of-opening-and-sealing"],
+  ["rituals", "fata-morgana"],
 ]);
 
 const SOURCE_FILTERS = {
@@ -109,42 +114,22 @@ function buildTalentCard(entry, select, selection) {
   return element;
 }
 
+/**
+ * Adapt a ritual fixture without calculating tradition membership or capacity.
+ * @param {import("./fixtures.mjs").CatalogFixture} entry
+ * @param {(detail?: object) => void} select
+ * @param {FixtureSelection|null} selection
+ * @returns {HTMLElement}
+ */
 function buildRitualCard(entry, select, selection) {
-  const card = document.createElement("article");
-  card.className = "fixture-card";
-
-  const heading = document.createElement("h3");
-  heading.textContent = entry.name;
-  card.append(heading);
-
-  const description = document.createElement("p");
-  description.textContent = entry.description;
-  card.append(description);
-
-  if (entry.traditions?.length) {
-    const traditions = document.createElement("p");
-    traditions.textContent = `Traditions: ${entry.traditions.join(", ")}`;
-    card.append(traditions);
-
-    if (
-      entry.traditions.every((tradition) => tradition !== "order")
-    ) {
-      const badge = document.createElement("p");
-      badge.className = "fixture-note";
-      badge.textContent = "Outside your traditions";
-      card.append(badge);
-    }
-  }
-
-  const choose = document.createElement("button");
-  choose.type = "button";
-  choose.dataset.fixtureChoice = entry.id;
-  choose.textContent = "Select ritual";
-  choose.setAttribute("aria-pressed", String(selection !== null));
-  choose.addEventListener("click", () => select());
-  card.append(choose);
-
-  return card;
+  const card = RITUAL_CARDS[entry.id];
+  if (!card) throw new Error(`Missing ritual card fixture: ${entry.id}`);
+  const element = renderRitualEntry(
+    { name: entry.name, description: entry.description, ...card },
+    { selected: selection !== null, onSelect: select },
+  );
+  element.querySelector("button").dataset.fixtureChoice = entry.id;
+  return element;
 }
 
 function buildPreview(selection) {

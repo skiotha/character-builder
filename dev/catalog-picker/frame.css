@@ -12,18 +12,5 @@
     .fixture-card {
       padding: 1rem;
     }
-
-    /* Ritual placeholder only; reusable entries carry their own bars. */
-    li[aria-current="true"] > .fixture-card {
-      outline: 1px solid var(--border-alert);
-    }
-
-    .fixture-card h3 {
-      margin-block-start: 0;
-    }
-
-    .fixture-note {
-      color: var(--color-grey);
-    }
   }
 }
