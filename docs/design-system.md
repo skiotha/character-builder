@@ -283,6 +283,13 @@ mark, text) always carries it too.
 - **Scrollbars use the standard properties only** (`scrollbar-width:
   thin`, a yellow thumb on a transparent track, `scrollbar-gutter:
   stable` so content doesn't shift), never `::-webkit-scrollbar`.
+  The list's ochre **rail runs through the center of the gutter, under
+  the native thumb**, in every layout; it is not a separate edge border.
+  Measure the actual reserved gutter rather than assuming a platform
+  width: border-box inline size minus content-box inline size, inline
+  padding and borders. The 1 px background line's center sits half a gutter
+  inward from the edge. Overlay scrollbars reserve no gutter: omit the
+  decorative rail there and retain the browser's native scrollbar.
 - **Label / value groups** are one `<dl>` grid with right-aligned labels
   sharing a column that grows to fit the group's longest label. Rows are
   4 px apart. Picker entries define the component-scoped property
@@ -310,15 +317,26 @@ mark, text) always carries it too.
 - **Layouts by width, found by drawing.** The catalog picker set the
   pattern: two columns from its full width down to ~1000; a slim side
   column down to ~750; one column below. It floats down to ~480 and goes
-  full-screen below that (16 px padding, no radius). Exact switch points
-  settle in CSS.
+  full-screen below that (16 px padding, no radius).
+  The picker's settled **viewport** thresholds are `66.5rem` for the
+  410 px aside, `51rem` for the 192 px aside, and `30rem` for the
+  floating shell: at the default font these are 1064, 816 and 480 px.
+  Floating shells reserve 32 px gutters on both sides; a Figma 800 px
+  shell therefore needs an 864 px viewport, not an 800 px viewport.
+  Below `40rem`, the footer stacks and the tools use separate search
+  and chip rows rather than squeezing their text.
+  These are content-fit choices, not device categories. Their literal
+  lengths remain in the native media queries, whose conditions cannot
+  reference CSS custom properties with `var()`.
 - **Headers and tool rows never wrap.** At phone widths, type steps down
   a level, secondary text shortens, and rarely used controls fold behind
   a toggle (e.g. a filter button with a count badge).
-- **Short windows** (below ~500 px tall, at any width) get their own
+- **Short windows** (below `31.25rem` / 500 px tall, at any width) get their own
   layout, independent of width: one top bar, everything secondary behind
   toggles or popovers, a one-row footer. A phone held sideways lands
-  here.
+  here. Below `40rem` wide as well, a single top bar cannot fit: retain
+  the separate header / search and stacked footer, with 8 px gaps to
+  preserve reading space.
 - **Touch** (`pointer: coarse`): small controls get invisible 44 px tap
   zones and keep their drawn size. A tap opens what hover would. No
   autofocus on touch screens. The on-screen keyboard may cover the

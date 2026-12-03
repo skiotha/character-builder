@@ -654,8 +654,8 @@ const PICKER_PRESENTATIONS = {
 
 const VIEWPORTS = {
   desktop: { label: "Desktop", width: 1264, height: 864 },
-  slim: { label: "Slim aside", width: 800, height: 864 },
-  single: { label: "One column", width: 700, height: 864 },
+  slim: { label: "Slim aside", width: 864, height: 864 },
+  single: { label: "One column", width: 764, height: 864 },
   phone: { label: "Phone", width: 360, height: 740 },
   "small-phone": { label: "Small phone", width: 320, height: 568 },
   short: { label: "Short window", width: 844, height: 390 },

@@ -1,5 +1,5 @@
 @layer picker {
-  @layer tokens, reset, shell, controls, entries;
+  @layer tokens, reset, shell, controls, entries, responsive;
 
   @layer tokens {
     :root {
@@ -189,11 +189,26 @@
         min-inline-size: 0;
         min-block-size: 0;
         padding-inline-end: var(--sm-pad);
-        border-inline-end: var(--border-width) solid var(--border-decor);
         overflow-y: auto;
         scrollbar-gutter: stable;
         scrollbar-color: var(--border-default) transparent;
         scrollbar-width: thin;
+
+        &[data-scrollbar-gutter] {
+          background-image: linear-gradient(
+            var(--border-decor), var(--border-decor)
+          );
+          background-origin: border-box;
+          background-size: 1px 100%;
+          background-repeat: no-repeat;
+          background-position: right
+            calc((var(--list-scrollbar-gutter) - 1px) / 2) top;
+
+          &:dir(rtl) {
+            background-position: left
+              calc((var(--list-scrollbar-gutter) - 1px) / 2) top;
+          }
+        }
 
         > ul {
           list-style: none;
@@ -295,6 +310,7 @@
           min-inline-size: 0;
           margin-inline-end: auto;
           font-size: var(--picker-type-body);
+          overflow-wrap: anywhere;
 
           &[data-state="empty"],
           &[data-state="ready"] {
@@ -315,6 +331,21 @@
               color: var(--text-alert);
               font-size: 0.625rem;
               line-height: 1;
+            }
+          }
+
+          [data-part="selection"] {
+            display: flex;
+            align-items: baseline;
+            white-space: pre;
+
+            > [data-part="name"] {
+              overflow: hidden;
+              text-overflow: ellipsis;
+            }
+
+            > [data-part="detail"] {
+              flex: none;
             }
           }
         }
@@ -465,7 +496,15 @@
         padding-block-start: 1rem;
       }
 
-      :scope > aside > search {
+      .catalog-tools {
+        display: flex;
+        flex: none;
+        flex-direction: column;
+        gap: var(--block-outer-pad);
+        min-inline-size: 0;
+      }
+
+      .catalog-tools > search {
         display: flex;
         flex: 0 0 auto;
         align-items: flex-end;
@@ -591,7 +630,7 @@
         }
       }
 
-      :scope > aside > .filters {
+      .catalog-tools > .filters {
         display: flex;
         flex: 0 0 auto;
         flex-wrap: wrap;
@@ -710,8 +749,8 @@
         }
 
         :scope > section > .catalog-message button > span,
-        :scope > aside > search button svg,
-        :scope > aside > .filters label > span {
+        .catalog-tools > search button svg,
+        .catalog-tools > .filters label > span {
           transition: rotate 120ms ease-out;
         }
 
@@ -726,6 +765,10 @@
 
   @layer entries {
     @scope (dialog.catalog-dialog) {
+      :scope > section > ul {
+        overflow-wrap: anywhere;
+      }
+
       /* DS §controls: label / value groups. */
       .entry-meta {
         --entry-meta-label-min: calc(65rem / 16);
@@ -1271,6 +1314,233 @@
         .trait-entry > ol > li button > svg,
         .talent-entry [data-part="levels"] svg {
           transition: rotate 120ms ease-out;
+        }
+      }
+    }
+  }
+
+  @layer responsive {
+    @scope (dialog.catalog-dialog) {
+      /*
+       * DS §responsive: content-fit cutoffs, in initial-font rem.
+       * 66.5 = 62.5rem wide shell + 4rem outer gutters; 51 = 47rem slim shell + 4rem.
+       * 30: full-screen shell; 40: stacked tools/footer; 31.25: short window.
+       * Native media queries cannot read var(); keep repeated cutoffs in sync.
+       */
+      @media (width < 66.5rem), (height < 31.25rem) {
+        :scope[open] {
+          grid-template-columns: minmax(0, 1fr) 12rem;
+          grid-template-rows: auto auto minmax(0, 1fr) auto;
+          grid-template-areas:
+            "header header"
+            "tools preview"
+            "list preview"
+            "footer footer";
+          row-gap: var(--sm-pad);
+        }
+
+        :scope > header {
+          margin-block-end: var(--block-align-pad);
+
+          h2,
+          h2 + * {
+            line-height: normal;
+          }
+        }
+
+        :scope > aside {
+          display: contents;
+        }
+
+        .catalog-tools {
+          grid-area: tools;
+          flex-direction: row;
+          align-items: flex-end;
+          gap: var(--sm-pad);
+
+          > search {
+            flex: 1;
+          }
+        }
+
+        :scope > aside > section {
+          grid-area: preview;
+          min-block-size: 0;
+          overflow-y: auto;
+          scrollbar-color: var(--border-default) transparent;
+          scrollbar-width: thin;
+        }
+
+        :scope > aside > menu {
+          display: none;
+        }
+
+        :scope > footer {
+          margin-block-start: var(--block-align-pad);
+        }
+      }
+
+      @media (width < 51rem), (height < 31.25rem) {
+        :scope[open] {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas: "header" "tools" "list" "footer";
+        }
+
+        :scope > aside > section {
+          display: none;
+        }
+      }
+
+      @media (width < 30rem), (height < 31.25rem) {
+        :scope {
+          --picker-type-title: 1.75rem;
+          --picker-type-counter: 1.75rem;
+          inline-size: 100%;
+          block-size: 100dvh;
+          padding: var(--block-inner-pad);
+          border: 0;
+          border-radius: 0;
+        }
+
+        :scope > header {
+          margin: 0;
+          gap: var(--block-outer-pad);
+          align-items: baseline;
+
+          h2 {
+            flex: 0 1 auto;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+          }
+
+          h2 + output.picker-counter:has([data-part="after"]) [data-part="before"] {
+            display: none;
+          }
+
+          h2 + output.picker-counter [data-part="limit"] {
+            font-size: 2.25rem;
+          }
+
+          form {
+            margin-inline-start: auto;
+            align-self: start;
+          }
+        }
+
+        :scope > section {
+          padding-inline-end: 0.75rem;
+        }
+
+        :scope > footer {
+          margin: 0;
+        }
+      }
+
+      @media (width < 40rem) {
+        .catalog-tools {
+          flex-direction: column;
+          align-items: stretch;
+          gap: var(--block-inner-pad);
+
+          > search {
+            flex: none;
+          }
+        }
+
+        :scope > footer form {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) min(8rem, 50%);
+
+          output {
+            grid-column: 1 / -1;
+            margin: 0;
+          }
+
+          button[value="cancel"] {
+            justify-self: end;
+          }
+
+          button.primary {
+            min-inline-size: 0;
+          }
+        }
+
+        .trait-entry > ol > li > [data-part="head"] {
+          flex-wrap: wrap;
+
+          > button {
+            flex-basis: 100%;
+          }
+
+          > [data-part="reason"] {
+            white-space: normal;
+          }
+        }
+      }
+
+      @media (height < 31.25rem) and (width >= 40rem) {
+        :scope[open] {
+          grid-template-columns: auto auto minmax(0, 1fr) auto;
+          grid-template-rows: auto minmax(0, 1fr) auto;
+          grid-template-areas:
+            "title counter search close"
+            "list list list list"
+            "footer footer footer footer";
+          column-gap: var(--sm-pad);
+
+          &:has(.filters) {
+            grid-template-rows: auto auto minmax(0, 1fr) auto;
+            grid-template-areas:
+              "title counter search close"
+              "filters filters filters filters"
+              "list list list list"
+              "footer footer footer footer";
+          }
+        }
+
+        :scope > header,
+        .catalog-tools {
+          display: contents;
+        }
+
+        :scope > header {
+          h2 {
+            grid-area: title;
+            align-self: end;
+          }
+
+          h2 + * {
+            grid-area: counter;
+            align-self: end;
+          }
+
+          form {
+            grid-area: close;
+            align-self: end;
+          }
+        }
+
+        .catalog-tools {
+          > search {
+            grid-area: search;
+          }
+
+          > .filters {
+            grid-area: filters;
+          }
+        }
+      }
+
+      @media (height < 31.25rem) and (width < 40rem) {
+        :scope[open],
+        .catalog-tools,
+        :scope > footer form {
+          gap: var(--block-align-pad);
+        }
+
+        :scope > footer {
+          padding-block-start: var(--block-align-pad);
         }
       }
     }

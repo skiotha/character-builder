@@ -256,7 +256,15 @@ function renderSelectionStatus(selection, verdict) {
   } else if (typeof verdict === "string") {
     status.textContent = verdict;
   } else {
-    status.textContent = getPickerPresentation(selection).summary ?? "";
+    status.dataset.part = "selection";
+    const name = document.createElement("span");
+    name.dataset.part = "name";
+    name.textContent = selection.entry.name;
+    const detail = document.createElement("span");
+    detail.dataset.part = "detail";
+    detail.textContent = getPickerPresentation(selection).summary
+      .slice(selection.entry.name.length);
+    status.append(name, detail);
   }
   return status;
 }

@@ -8,6 +8,8 @@
  * card list on the left, a right column with search, filter groups, the
  * selection preview and the (disabled) remember / recall stubs, and a
  * footer with the commit reason, Cancel and the primary commit button.
+ * CSS places the same search / filter tools above the list on narrower
+ * layouts; resizing never rebuilds the controls or selection.
  *
  * Lifetime invariants:
  *   - Mounted on `document.body`, not inside the calling host: hosts
@@ -115,6 +117,8 @@ let openDialog = null;
  * @property {(selection: Selection|null, verdict: CommitVerdict) => Node|null} [renderSelectionStatus]
  *   - Builds the live footer status for the current selection and commit
  *   verdict. Without it, a `canCommit` reason is shown as plain text.
+ *   A ready status may use `data-part="selection"` with child spans
+ *   `data-part="name"` and `data-part="detail"` to truncate only the name.
  * @property {AbortSignal} [signal] - Aborting closes the dialog with `null`
  * @property {Element | (() => Element|null)} [returnFocus] - Focus target
  *   on close when the opener is no longer in the document
@@ -188,7 +192,7 @@ export function openCatalogDialog(options) {
     dialog.querySelector(":scope > aside input[type=search]")
   );
   const clearSearchButton = /** @type {HTMLButtonElement} */ (
-    dialog.querySelector(":scope > aside > search button")
+    dialog.querySelector(".catalog-tools > search button")
   );
   searchInput.placeholder = search?.placeholder ?? "Type to search";
   const previewRegion = /** @type {HTMLElement} */ (
@@ -202,6 +206,31 @@ export function openCatalogDialog(options) {
   const reasonLine = /** @type {HTMLOutputElement} */ (
     dialog.querySelector(":scope > footer output")
   );
+
+  // DS §controls: native gutter widths vary by browser, zoom and scrollbar mode.
+  const listObserver = new ResizeObserver(([entry]) => {
+    const style = getComputedStyle(listRegion);
+    const gutter = Math.max(
+      0,
+      entry.borderBoxSize[0].inlineSize - entry.contentBoxSize[0].inlineSize -
+        Number.parseFloat(style.paddingInlineStart) -
+        Number.parseFloat(style.paddingInlineEnd) -
+        Number.parseFloat(style.borderInlineStartWidth) -
+        Number.parseFloat(style.borderInlineEndWidth),
+    );
+    listRegion.style.setProperty("--list-scrollbar-gutter", `${gutter}px`);
+    listRegion.toggleAttribute("data-scrollbar-gutter", gutter >= 1);
+  });
+  listObserver.observe(listRegion);
+
+  // A collapsed preview must not leave an invisible hint in the top layer.
+  const previewObserver = new ResizeObserver(() => {
+    if (previewRegion.checkVisibility()) return;
+    for (const hint of previewRegion.querySelectorAll("[popover]:popover-open")) {
+      hint.hidePopover();
+    }
+  });
+  previewObserver.observe(previewRegion);
 
   /** @type {CardRecord[]} */
   let records = [];
@@ -228,6 +257,8 @@ export function openCatalogDialog(options) {
     if (settled) return;
     settled = true;
     clearLoading();
+    listObserver.disconnect();
+    previewObserver.disconnect();
     openDialog = null;
     window.removeEventListener("hashchange", close);
     signal?.removeEventListener("abort", close);
@@ -438,7 +469,7 @@ export function openCatalogDialog(options) {
   const clearFilters = () => {
     searchInput.value = "";
     for (const group of checkedState) group.fill(false);
-    for (const input of dialog.querySelectorAll(":scope > aside > .filters input")) {
+    for (const input of dialog.querySelectorAll(".catalog-tools > .filters input")) {
       input.checked = false;
     }
     updateSearch();
@@ -575,20 +606,22 @@ function buildSkeleton(title, header, commitLabel) {
     <section aria-label="Catalog entries"></section>
     <p class="catalog-announcement" role="status"></p>
     <aside>
-      <search>
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <use href="/assets/icons/search.svg"></use>
-        </svg>
-        <label>
-          <span>Search</span>
-          <input type="search" autocomplete="off" autofocus />
-        </label>
-        <button type="button" aria-label="Clear search" disabled>
+      <div class="catalog-tools">
+        <search>
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <use href="/assets/icons/close-clear.svg"></use>
+            <use href="/assets/icons/search.svg"></use>
           </svg>
-        </button>
-      </search>
+          <label>
+            <span>Search</span>
+            <input type="search" autocomplete="off" autofocus />
+          </label>
+          <button type="button" aria-label="Clear search" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <use href="/assets/icons/close-clear.svg"></use>
+            </svg>
+          </button>
+        </search>
+      </div>
       <section aria-labelledby="${PREVIEW_TITLE_ID}">
         <h3 id="${PREVIEW_TITLE_ID}">On your sheet</h3>
         <div class="preview-content"></div>
@@ -665,7 +698,7 @@ function sizeFilterChips(dialog) {
   const rem = Number.parseFloat(
     getComputedStyle(document.documentElement).fontSize,
   );
-  for (const label of dialog.querySelectorAll(":scope > aside > .filters label")) {
+  for (const label of dialog.querySelectorAll(".catalog-tools > .filters label")) {
     const caption = /** @type {HTMLElement} */ (label.querySelector("span"));
     const width = caption.offsetWidth + 1.5 * rem;
     /** @type {HTMLElement} */ (label).dataset.size =

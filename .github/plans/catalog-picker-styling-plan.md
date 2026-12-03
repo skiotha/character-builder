@@ -5,8 +5,9 @@
 Part 3a complete (2026-11-24).
 Part 3b complete (2026-11-26); metadata indentation refined to match
 the Figma entries (2026-12-01).
-Parts 3c and 3d complete (2026-12-01). Part 3 is signed off;
-next is 4a — responsive geometry.
+Parts 3c and 3d complete (2026-12-01). Part 3 is signed off.
+Part 4a complete and signed off (2026-12-03), including the scrollbar
+rail follow-up; 4b is next. Part 4 remains partial.
 Open items S and F are resolved.
 **Owner:** user (design authority, reviews every part in the browser,
 commits) + agent (CSS, the behaviour the design adds, browser checks)
@@ -772,11 +773,133 @@ substeps. Substeps run in the listed order.
   toggles and counts work; the preview popover opens and dismisses with
   correct focus restoration, without dismissing the picker; touch targets
   and keyboard behaviour are exercised, not inferred from screenshots.
+
+  > ⏳ **Partial.** Responsive geometry is signed off. Deferred parts:
+  > filter disclosure / active count and the narrow preview popover
+  > (**4b**); touch targets, autofocus and on-screen keyboard / Search
+  > behavior (**4c**). Neither is signed off by the 4a resize checks.
+
   - **4a — Responsive geometry.** Implement slim-aside, floating
     one-column, phone and short-window layouts; settle breakpoints.
     **Done when:** every catalog fits each recorded viewport, including
     320 px without sideways scrolling, and resizing preserves selection
     and filters. Interactive collapsible controls follow in 4b.
+
+    > ✅ **Completed 2026-12-03.** Divergences from the text above:
+    >
+    > - The user chose **4a only**: filters stay visibly expanded rather
+    >   than becoming inaccessible before 4b; the one-column / short
+    >   preview is temporarily hidden. No inert filter button or preview
+    >   trigger was added. These layouts deliberately are not the final
+    >   collapsed-filter / popover screenshots yet.
+    > - The gallery's slim and floating one-column viewports are now
+    >   864 × 864 and 764 × 864, respectively, to compare 800 × 800 and
+    >   700 × 800 shells with Figma, including the 32 px outer gutters.
+    > - Very short **and** narrow windows keep separate header / search
+    >   rows and a stacked footer with smaller gaps; a single bar cannot
+    >   fit both at 320 px. This fallback is recorded in DS §responsive.
+
+    The user signed off and committed the responsive geometry and
+    scrollbar rail follow-up on 2026-12-03 (`5a85a1a`). Figma was read,
+    not edited.
+
+    The shared `.catalog-tools` wrapper lets CSS place the existing
+    search and checkboxes above the list without rebuilding or moving
+    their DOM nodes. The slim preview is 192 px wide and independently
+    scrollable; Remember / Recall remain wide-only. A preview becoming
+    hidden closes its open hint, so an invisible top-layer popover cannot
+    consume Escape. Ready footer markup separates the name from its
+    rank / level and price: only the name truncates. Blocked reasons wrap.
+    The renderer's optional `data-part` hooks are documented on
+    `renderSelectionStatus` in `catalog-dialog.mjs`.
+
+    Settled breakpoints are recorded in DS §responsive. At the default
+    font: wide ≥ 1064 px; slim 816–1063 px; one column below 816 px;
+    full-screen below 480 px; stacked tools / footer below 640 px.
+    Height below 500 px overrides the width layout with a full-screen
+    short shell. The one-bar short layout applies from 640 px wide.
+
+    Chrome Canary 161.0.8198.0 verification:
+
+    | Layout | Viewport | Dialog |
+    | --- | --- | --- |
+    | Desktop | 1264 × 864 | 1200 × 800 |
+    | Slim aside | 864 × 864 | 800 × 800 |
+    | Floating one column | 764 × 864 | 700 × 800 |
+    | Phone | 360 × 740 | 360 × 740 |
+    | Small phone | 320 × 568 | 320 × 568 |
+    | Short window | 844 × 390 | 844 × 390 (390.4 measured, subpixel rounding) |
+
+    All three catalogs passed the six-layout matrix for selected,
+    blocked, unavailable, no matches, empty, error, loading and static
+    header scenarios, without horizontal scrolling or footer clipping.
+    Additional checks covered both sides of each breakpoint, 320 × 390,
+    a 20 px root-font probe (restored afterward), long Cyrillic /
+    unbroken content, name-only footer truncation, and a two-line ritual
+    limit reason. The desktop measurements are unchanged.
+
+    All 31 fixture choices were exercised at small-phone, slim and short
+    sizes. Selection, query and checked filters survived resizing through
+    all layouts and back; Clear filters, keyboard selection, native radio
+    focus restoration, unavailable / blocked guards, Enter-in-search
+    safety, Retry, commit, Cancel and Escape passed. Visible hints still
+    dismiss independently; hiding an open preview also dismisses its
+    hint. The slim preview scrolls without moving the list.
+    No page errors or failed requests occurred in the final interaction
+    pass. Typecheck and the targeted picker / ADR-anchor tests passed.
+    The dev watcher restarted during early navigation; final checks used
+    the same development server entry point without the watcher.
+
+    Local review captures (gitignored, not regression baselines):
+    [slim traits](../../.playwright-mcp/4a-traits-slim.png),
+    [floating one column](../../.playwright-mcp/4a-traits-single.png),
+    [320 px traits](../../.playwright-mcp/4a-traits-small-phone.png),
+    [phone talents](../../.playwright-mcp/4a-talents-phone.png),
+    [320 px rituals](../../.playwright-mcp/4a-rituals-small-phone.png),
+    [short window](../../.playwright-mcp/4a-traits-short.png),
+    [wrapped blocked reason](../../.playwright-mcp/4a-ritual-blocked-wrap.png).
+
+    **Review follow-up — scrollbar rail and breakpoint rationale.**
+
+    > ✅ **Completed 2026-12-03.** Divergences from the text above:
+    >
+    > - The list edge border was not the approved rail: Figma places the
+    >   line through the native scrollbar track. It is now a centered
+    >   background line; removing the old border returns its width to the
+    >   card area. Dialog dimensions and layout breakpoints are unchanged.
+    > - The user chose to omit the decorative rail when an overlay
+    >   scrollbar reserves no gutter. The native scrollbar remains.
+
+    `ResizeObserver` measures the real gutter from the list's border /
+    content boxes, padding and borders; no platform-specific scrollbar
+    width is assumed. The observer only updates background presentation,
+    disconnects when the dialog closes, and keeps the rail centered when
+    native scrollbar width or layout changes. The line remains in the
+    stable gutter when filtering removes overflow. DS §controls records
+    the rail and overlay policy; Figma geometry already matches the
+    centered-rail implementation and was not edited.
+
+    The media-query literals remain native CSS, now with their layout
+    meanings and shell-plus-gutter derivations beside the rules.
+    `var()` cannot supply media-query conditions; introducing a
+    preprocessor or JavaScript breakpoint system just to name these
+    thresholds would add machinery without changing their design basis.
+
+    Chrome Canary checks covered all three catalogs at the six layouts
+    and either side of every breakpoint, filtering to no matches and
+    back, scrolling, RTL, resizing after close, and native `thin` / `auto` /
+    `none` width changes. The measured classic gutters were 10.4 and
+    15.2 CSS px; both centered correctly. Mobile-emulated contexts
+    reported zero gutter for every catalog, omitted the rail and kept
+    working native scrolling. Real track clicks and thumb dragging
+    scrolled without changing selection. Pixel inspection confirmed
+    the rail runs under the thumb. No browser errors or observer-loop
+    warnings occurred. Typecheck passed.
+
+    Follow-up captures: [desktop rail](../../.playwright-mcp/4a-rail-desktop.png),
+    [phone rail](../../.playwright-mcp/4a-rail-phone.png),
+    [native overlay, no rail](../../.playwright-mcp/4a-rail-overlay.png).
+
   - **4b — Filter and preview controls.** Implement the filter toggle,
     active-chip count / accessible name and footer preview popover.
     **Done when:** controls work by pointer and keyboard, hidden
@@ -848,7 +971,7 @@ The parent's step-2c gate, owned here:
   - [x] 3c — Ritual cards
   - [x] 3d — Compact previews and tooltips
 - [ ] Part 4 — Layouts
-  - [ ] 4a — Responsive geometry
+  - [x] 4a — Responsive geometry
   - [ ] 4b — Filter and preview controls
   - [ ] 4c — Touch and on-screen keyboard
 - [ ] Part 5 — States and motion
