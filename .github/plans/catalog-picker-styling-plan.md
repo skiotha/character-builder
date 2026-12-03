@@ -7,7 +7,8 @@ Part 3b complete (2026-11-26); metadata indentation refined to match
 the Figma entries (2026-12-01).
 Parts 3c and 3d complete (2026-12-01). Part 3 is signed off.
 Part 4a complete and signed off (2026-12-03), including the scrollbar
-rail follow-up; 4b is next. Part 4 remains partial.
+rail follow-up. Part 4b complete and signed off (2026-12-03);
+4c is next. Part 4 remains partial.
 Open items S and F are resolved.
 **Owner:** user (design authority, reviews every part in the browser,
 commits) + agent (CSS, the behaviour the design adds, browser checks)
@@ -774,10 +775,11 @@ substeps. Substeps run in the listed order.
   correct focus restoration, without dismissing the picker; touch targets
   and keyboard behaviour are exercised, not inferred from screenshots.
 
-  > ⏳ **Partial.** Responsive geometry is signed off. Deferred parts:
-  > filter disclosure / active count and the narrow preview popover
-  > (**4b**); touch targets, autofocus and on-screen keyboard / Search
-  > behavior (**4c**). Neither is signed off by the 4a resize checks.
+  > ⏳ **Partial.** Responsive geometry, filter disclosure and the narrow
+  > preview popover are signed off. Deferred parts: touch targets,
+  > autofocus and on-screen
+  > keyboard / Search behavior (**4c**). Desktop resize and control checks
+  > do not sign off the touch / keyboard work.
 
   - **4a — Responsive geometry.** Implement slim-aside, floating
     one-column, phone and short-window layouts; settle breakpoints.
@@ -905,6 +907,66 @@ substeps. Substeps run in the listed order.
     **Done when:** controls work by pointer and keyboard, hidden
     controls leave the tab order, and dismissing the popover restores
     focus without closing the picker.
+
+    > ✅ **Completed 2026-12-03.** Divergences from the text above:
+    >
+    > - The user chose plain footer hint text before selection, rather
+    >   than a popover repeating that hint. Blocked selections remain
+    >   previewable; their commit guard is unchanged.
+    > - The footer uses a native popover-invoker button with the designed
+    >   Details marker, not a literal `<summary>`. This gives the native
+    >   popover one open state and keeps the live `<output>` separate,
+    >   without a second disclosure state to synchronize.
+    > - The filter toggle uses the existing `40rem` tools cutoff and the
+    >   short-window override, rather than a device-specific phone width.
+
+    The user signed off and committed the implementation on 2026-12-03
+    (`dc32039`). This replaces 4a's expanded-filter / hidden-preview
+    staging. Figma was read, not edited; DS §responsive records the
+    controls, empty-state decision and focus / dismissal contract.
+
+    Filter counts reflect checked chips, including initial checks and
+    Clear filters. The badge is decorative; the button carries the count
+    and expanded state. Collapsed chips leave the tab order. Disclosure,
+    query and checked state survive resizing; rituals have no filter
+    button or reserved gap.
+
+    The preview stays the same DOM node in the aside and popover.
+    CSS owns the breakpoints; a resize observer watches the controls CSS
+    reveals instead of repeating media queries in JavaScript. The
+    popover anchors 8 px above the footer, without changing list geometry
+    or scrolling. Very short windows constrain its height and scroll the
+    card. Escape dismisses nested hints before the preview and restores
+    the trigger's focus. Light dismissal inside the picker preserves
+    the new focus; the page backdrop still dismisses the picker. Resizing
+    away from focused chips / preview controls moves focus to the visible
+    toggle or search. Observers and scheduled layout work stop on close.
+
+    Chrome Canary checks covered all three catalogs at the six layouts,
+    both sides of each breakpoint, and the short-and-narrow fallback.
+    Pointer and keyboard disclosure, active counts, filter clearing,
+    hidden controls, selection persistence, nested hint / preview Escape,
+    light dismissal and focus across layout changes passed. Empty,
+    loading, error and no-match states remain non-interactive until a
+    selection exists; blocked choices can be previewed without enabling
+    commit. A 20 px root-font probe, RTL anchoring and a 250 px-high
+    window passed; the short popover was scrolled using the keyboard.
+    Generic-caller probes covered initially checked two-digit counts,
+    the default preview without a status renderer, commit return shape,
+    abort and reopening. Typecheck and the targeted picker / ADR-anchor
+    tests passed. No browser errors or observer-loop warnings occurred
+    in the final checks.
+
+    Local review captures:
+    [traits](../../.playwright-mcp/4b-traits-phone.png),
+    [talents](../../.playwright-mcp/4b-talents-phone.png),
+    [rituals](../../.playwright-mcp/4b-rituals-phone.png),
+    [expanded filters](../../.playwright-mcp/4b-filters-expanded.png),
+    [short window](../../.playwright-mcp/4b-short.png),
+    [scrolling short preview](../../.playwright-mcp/4b-short-scrolling.png),
+    [wrapped blocked reason](../../.playwright-mcp/4b-rituals-blocked.png),
+    [desktop regression](../../.playwright-mcp/4b-desktop-regression.png).
+
   - **4c — Touch and on-screen keyboard.** Implement touch autofocus
     rules and the keyboard's Search action; verify tap targets and
     tooltip taps. **Done when:** touch does not autofocus search, Search
@@ -972,7 +1034,7 @@ The parent's step-2c gate, owned here:
   - [x] 3d — Compact previews and tooltips
 - [ ] Part 4 — Layouts
   - [x] 4a — Responsive geometry
-  - [ ] 4b — Filter and preview controls
+  - [x] 4b — Filter and preview controls
   - [ ] 4c — Touch and on-screen keyboard
 - [ ] Part 5 — States and motion
   - [ ] 5a — States and focus

@@ -9,7 +9,9 @@
  * selection preview and the (disabled) remember / recall stubs, and a
  * footer with the commit reason, Cancel and the primary commit button.
  * CSS places the same search / filter tools above the list on narrower
- * layouts; resizing never rebuilds the controls or selection.
+ * layouts; resizing never rebuilds the controls or selection. Compact
+ * tools disclose their filters; the same preview becomes a native popover
+ * opened by the footer on one-column layouts (DS §responsive).
  *
  * Lifetime invariants:
  *   - Mounted on `document.body`, not inside the calling host: hosts
@@ -56,6 +58,9 @@ import {
 
 const TITLE_ID = "catalog-dialog-title";
 const PREVIEW_TITLE_ID = "catalog-dialog-preview-title";
+const PREVIEW_ID = "catalog-dialog-preview";
+const STATUS_ID = "catalog-dialog-status";
+const FILTERS_ID = "catalog-dialog-filters";
 const FOCUSABLE =
   "a[href], button, input, select, textarea, [tabindex]:not([tabindex='-1'])";
 
@@ -206,6 +211,91 @@ export function openCatalogDialog(options) {
   const reasonLine = /** @type {HTMLOutputElement} */ (
     dialog.querySelector(":scope > footer output")
   );
+  const reasonContent = /** @type {HTMLElement} */ (
+    reasonLine.querySelector("span")
+  );
+  const previewButton = /** @type {HTMLButtonElement} */ (
+    dialog.querySelector(".preview-toggle")
+  );
+  const filterButton = /** @type {HTMLButtonElement} */ (
+    dialog.querySelector(".filter-toggle")
+  );
+  const filterCount = /** @type {HTMLElement} */ (
+    filterButton.querySelector("[data-part=count]")
+  );
+  const filterRow = document.createElement("div");
+  filterRow.id = FILTERS_ID;
+  filterRow.className = "filters";
+  let filtersExpanded = false;
+  let layoutFrame = 0;
+
+  const closePreviewHints = () => {
+    for (const hint of previewRegion.querySelectorAll("[popover]:popover-open")) {
+      hint.hidePopover();
+    }
+  };
+
+  const updateFilters = () => {
+    const compact = getComputedStyle(filterButton).display !== "none";
+    filterRow.hidden = compact && !filtersExpanded;
+    filterButton.setAttribute("aria-expanded", String(!filterRow.hidden));
+    const count = checkedState.flat().filter(Boolean).length;
+    filterButton.setAttribute(
+      "aria-label", count ? `Filters, ${count} on` : "Filters",
+    );
+    filterCount.textContent = String(count);
+    filterCount.hidden = count === 0;
+    if (filterRow.isConnected && !filterRow.hidden) sizeFilterChips(dialog);
+  };
+
+  // CSS owns the breakpoints; observe the controls it reveals, not a second
+  // set of JS media queries. Defer box-changing work out of the resize delivery.
+  const syncLayout = () => {
+    layoutFrame = 0;
+    if (settled) return;
+    if (filters.length) updateFilters();
+    const compact = getComputedStyle(previewButton).display !== "none";
+    if (compact === (previewRegion.popover === "auto")) return;
+    const restore = previewRegion.contains(document.activeElement) ||
+      document.activeElement === previewButton;
+    closePreviewHints();
+    if (compact) {
+      previewRegion.popover = "auto";
+    } else {
+      if (previewRegion.matches(":popover-open")) previewRegion.hidePopover();
+      previewRegion.removeAttribute("popover");
+    }
+    if (restore) {
+      (compact && selection ? previewButton : searchInput)
+        .focus({ preventScroll: true });
+    }
+  };
+  const layoutObserver = new ResizeObserver(() => {
+    if (!layoutFrame) layoutFrame = requestAnimationFrame(syncLayout);
+  });
+  layoutObserver.observe(previewButton);
+  if (filters.length) layoutObserver.observe(filterButton);
+
+  previewRegion.addEventListener("beforetoggle", (event) => {
+    previewButton.setAttribute("aria-expanded", String(event.newState === "open"));
+    if (event.newState === "closed") closePreviewHints();
+  });
+
+  // CSS can blur a disappearing control before ResizeObserver runs.
+  dialog.addEventListener("focusout", (event) => {
+    if (
+      event.relatedTarget || !dialog.open ||
+      !(event.target instanceof HTMLElement) || event.target.checkVisibility()
+    ) return;
+    const fromPreview = previewRegion.contains(event.target) ||
+      event.target === previewButton;
+    const fromFilters = filterRow.contains(event.target) ||
+      event.target === filterButton;
+    if (!fromPreview && !fromFilters) return;
+    const toggle = fromPreview ? previewButton : filterButton;
+    (toggle.checkVisibility() && !toggle.disabled ? toggle : searchInput)
+      .focus({ preventScroll: true });
+  });
 
   // DS §controls: native gutter widths vary by browser, zoom and scrollbar mode.
   const listObserver = new ResizeObserver(([entry]) => {
@@ -226,9 +316,7 @@ export function openCatalogDialog(options) {
   // A collapsed preview must not leave an invisible hint in the top layer.
   const previewObserver = new ResizeObserver(() => {
     if (previewRegion.checkVisibility()) return;
-    for (const hint of previewRegion.querySelectorAll("[popover]:popover-open")) {
-      hint.hidePopover();
-    }
+    closePreviewHints();
   });
   previewObserver.observe(previewRegion);
 
@@ -259,6 +347,8 @@ export function openCatalogDialog(options) {
     clearLoading();
     listObserver.disconnect();
     previewObserver.disconnect();
+    layoutObserver.disconnect();
+    cancelAnimationFrame(layoutFrame);
     openDialog = null;
     window.removeEventListener("hashchange", close);
     signal?.removeEventListener("abort", close);
@@ -294,6 +384,10 @@ export function openCatalogDialog(options) {
     if (hint) {
       event.preventDefault();
       hint.hidePopover();
+    } else if (previewRegion.matches(":popover-open")) {
+      event.preventDefault();
+      previewRegion.hidePopover();
+      previewButton.focus({ preventScroll: true });
     }
   });
 
@@ -388,6 +482,7 @@ export function openCatalogDialog(options) {
   };
 
   const updateCommit = () => {
+    previewButton.disabled = !selection;
     const verdict = selection
       ? canCommit
         ? canCommit(selection)
@@ -420,10 +515,10 @@ export function openCatalogDialog(options) {
         children.push(alert);
       }
       if (content) children.push(content);
-      reasonLine.replaceChildren(...children);
+      reasonContent.replaceChildren(...children);
     } else {
       delete reasonLine.dataset.state;
-      reasonLine.textContent = typeof verdict === "string" ? verdict : "";
+      reasonContent.textContent = typeof verdict === "string" ? verdict : "";
     }
   };
 
@@ -445,12 +540,11 @@ export function openCatalogDialog(options) {
   });
 
   if (filters.length) {
-    const filterRow = document.createElement("div");
-    filterRow.className = "filters";
     filterRow.append(
       ...buildFilters(filters, (g, o, checked) => {
         const group = checkedState[g];
         if (group) group[o] = checked;
+        updateFilters();
         applyVisibility();
       }),
     );
@@ -463,7 +557,13 @@ export function openCatalogDialog(options) {
         searchInput.focus();
       }
     });
-    /** @type {HTMLElement} */ (searchInput.closest("search")).after(filterRow);
+    filterButton.after(filterRow);
+    filterButton.addEventListener("click", () => {
+      filtersExpanded = !filtersExpanded;
+      updateFilters();
+    });
+  } else {
+    filterButton.remove();
   }
 
   const clearFilters = () => {
@@ -472,6 +572,7 @@ export function openCatalogDialog(options) {
     for (const input of dialog.querySelectorAll(".catalog-tools > .filters input")) {
       input.checked = false;
     }
+    if (filters.length) updateFilters();
     updateSearch();
     searchInput.focus();
   };
@@ -570,6 +671,7 @@ export function openCatalogDialog(options) {
   openDialog = dialog;
   load(entries);
   dialog.showModal();
+  syncLayout();
 
   if (filters.length) {
     document.fonts.ready.then(() => {
@@ -621,10 +723,17 @@ function buildSkeleton(title, header, commitLabel) {
             </svg>
           </button>
         </search>
+        <button type="button" class="filter-toggle"
+          aria-label="Filters" aria-controls="${FILTERS_ID}" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <use href="/assets/icons/filter.svg"></use>
+          </svg>
+          <span data-part="count" aria-hidden="true" hidden></span>
+        </button>
       </div>
       <section aria-labelledby="${PREVIEW_TITLE_ID}">
         <h3 id="${PREVIEW_TITLE_ID}">On your sheet</h3>
-        <div class="preview-content"></div>
+        <div class="preview-content" id="${PREVIEW_ID}"></div>
       </section>
       <menu aria-label="Compare">
         <li><button type="button" disabled>Remember</button></li>
@@ -633,7 +742,17 @@ function buildSkeleton(title, header, commitLabel) {
     </aside>
     <footer>
       <form method="dialog">
-        <output></output>
+        <div class="selection-status">
+          <output><span id="${STATUS_ID}"></span></output>
+          <button type="button" class="preview-toggle" disabled
+            popovertarget="${PREVIEW_ID}"
+            aria-controls="${PREVIEW_ID}" aria-expanded="false"
+            aria-labelledby="${PREVIEW_TITLE_ID} ${STATUS_ID}">
+            <svg viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+              <use href="/assets/icons/details-marker.svg"></use>
+            </svg>
+          </button>
+        </div>
         <button value="cancel">Cancel</button>
         <button type="button" class="primary" disabled></button>
       </form>

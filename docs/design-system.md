@@ -323,14 +323,40 @@ mark, text) always carries it too.
   floating shell: at the default font these are 1064, 816 and 480 px.
   Floating shells reserve 32 px gutters on both sides; a Figma 800 px
   shell therefore needs an 864 px viewport, not an 800 px viewport.
-  Below `40rem`, the footer stacks and the tools use separate search
-  and chip rows rather than squeezing their text.
+  Below `40rem`, the footer stacks and the search ends with a filter
+  toggle; disclosed chips occupy their own row rather than squeezing
+  the search text.
   These are content-fit choices, not device categories. Their literal
   lengths remain in the native media queries, whose conditions cannot
   reference CSS custom properties with `var()`.
 - **Headers and tool rows never wrap.** At phone widths, type steps down
   a level, secondary text shortens, and rarely used controls fold behind
   a toggle (e.g. a filter button with a count badge).
+- **Picker filter disclosure:** below `40rem`, or in a short window,
+  chip groups start collapsed behind the filter button. Its accessible
+  name includes the number of checked chips; the decorative count badge
+  appears only when the row is collapsed and the count is nonzero.
+  The disclosure choice, checked chips and search query survive resizing.
+  Wider layouts show the same checkboxes without a toggle. Catalogs with
+  no filter groups have no filter button; search uses the freed space.
+- **Picker preview popover:** below `51rem`, or in a short window, the
+  footer status opens the same card shown in the aside at wider widths.
+  The trigger is a native button styled as the Details toggle, not a
+  second `<details>` disclosure: `popover="auto"` owns the open state and
+  light dismissal. The live status remains a separate `<output>`.
+  Before selection the status is plain hint text; a selected choice can
+  be previewed even when committing it is blocked.
+  The outlined panel sits 8 px above the footer at its inline start,
+  with 16 px padding around the 192 px card, a 1 px Border/Decor border
+  and Radius/sm corners. It scrolls within the available height rather
+  than changing the list's height or scroll position.
+  Escape dismisses an open hint first, then the preview, returning focus
+  to its trigger without closing the picker. Clicking elsewhere inside
+  the picker dismisses the preview without stealing the new focus;
+  clicking the page backdrop retains the picker's normal dismissal.
+  Returning to an aside layout closes the popover without rebuilding
+  its card. If resizing hides a focused control, focus moves to its
+  visible disclosure button, or to search when that button also hides.
 - **Short windows** (below `31.25rem` / 500 px tall, at any width) get their own
   layout, independent of width: one top bar, everything secondary behind
   toggles or popovers, a one-row footer. A phone held sideways lands

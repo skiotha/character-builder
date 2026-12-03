@@ -294,6 +294,7 @@
 
       :scope > footer {
         grid-area: footer;
+        anchor-name: --catalog-footer;
         padding-block-start: 1rem;
         border-block-start: var(--border-width) solid var(--border-decor);
 
@@ -302,6 +303,13 @@
           align-items: center;
           justify-content: flex-end;
           gap: 1rem;
+        }
+
+        .selection-status {
+          position: relative;
+          flex: 1 1 auto;
+          min-inline-size: 0;
+          margin-inline-end: auto;
         }
 
         output {
@@ -320,7 +328,7 @@
           &[data-state="blocked"] {
             color: var(--text-default);
 
-            > .selection-alert {
+            .selection-alert {
               display: inline-grid;
               inline-size: 0.875rem;
               block-size: 0.875rem;
@@ -504,6 +512,134 @@
         min-inline-size: 0;
       }
 
+      .filter-toggle,
+      .preview-toggle {
+        display: none;
+        min-block-size: 0;
+        padding: 0;
+        border: 0;
+        color: var(--icon-default);
+      }
+
+      .filter-toggle {
+        position: relative;
+        flex: none;
+        inline-size: 2.5rem;
+        block-size: 2rem;
+        padding-inline-end: 0.5rem;
+
+        > svg {
+          display: block;
+          inline-size: 1.5rem;
+          block-size: 1.5rem;
+          margin: 0.25rem;
+        }
+
+        > [data-part="count"] {
+          position: absolute;
+          inset-block-start: -0.375rem;
+          inset-inline-start: 1.5rem;
+          min-inline-size: 1rem;
+          block-size: 1rem;
+          padding-inline: 0.25rem;
+          border-radius: 0.5rem;
+          background: var(--surface-active);
+          color: var(--text-inverse);
+          font: 0.75rem / 1.125rem var(--picker-font-body);
+          place-items: center;
+
+          &:not([hidden]) {
+            display: grid;
+          }
+        }
+
+        &[aria-expanded="true"] > [data-part="count"] {
+          display: none;
+        }
+
+        &:focus-visible {
+          outline: none;
+
+          > svg {
+            scale: 1.25;
+          }
+        }
+
+        @media (hover: hover) {
+          &:hover > svg {
+            rotate: 12deg;
+          }
+        }
+      }
+
+      .preview-toggle {
+        position: absolute;
+        inset: 0;
+        inline-size: 100%;
+        block-size: 100%;
+
+        > svg {
+          position: absolute;
+          inset-inline-start: 0;
+          inset-block-start: 50%;
+          translate: 0 -50%;
+          inline-size: 0.75rem;
+          block-size: 0.75rem;
+        }
+
+        &:disabled {
+          visibility: hidden;
+        }
+
+        &:focus-visible {
+          outline: none;
+
+          &::after {
+            content: "";
+            position: absolute;
+            inset-inline: 1.125rem 0;
+            inset-block-start: 100%;
+            block-size: 0.75rem;
+            background: var(--state-focus);
+            mask: url("/assets/strokes/focus-underline-1.svg") center / 100% 100%
+              no-repeat;
+            pointer-events: none;
+          }
+        }
+
+        @media (hover: hover) {
+          &:enabled:hover > svg {
+            translate: 0.125rem -50%;
+          }
+        }
+      }
+
+      :scope:has(.preview-content:popover-open) .preview-toggle > svg {
+        rotate: 90deg;
+      }
+
+      :scope > aside > section > .preview-content[popover] {
+        position: fixed;
+        position-anchor: --catalog-footer;
+        inset: auto;
+        inset-inline-start: anchor(self-start);
+        inset-block-start: var(--block-align-pad);
+        inset-block-end: calc(anchor(top) + var(--block-align-pad));
+        inline-size: calc(12rem + 2 * var(--block-inner-pad) + 2px);
+        max-inline-size: calc(100vw - 2 * var(--block-inner-pad));
+        block-size: fit-content;
+        max-block-size: stretch;
+        margin: 0;
+        margin-block-start: auto;
+        padding: var(--block-inner-pad);
+        border: 1px solid var(--border-decor);
+        border-radius: var(--sm-crns);
+        background: var(--surface-base);
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: var(--border-default) transparent;
+      }
+
       .catalog-tools > search {
         display: flex;
         flex: 0 0 auto;
@@ -635,6 +771,10 @@
         flex: 0 0 auto;
         flex-wrap: wrap;
         gap: 1rem 1.5rem;
+
+        &[hidden] {
+          display: none;
+        }
 
         fieldset {
           position: relative;
@@ -1324,7 +1464,7 @@
       /*
        * DS §responsive: content-fit cutoffs, in initial-font rem.
        * 66.5 = 62.5rem wide shell + 4rem outer gutters; 51 = 47rem slim shell + 4rem.
-       * 30: full-screen shell; 40: stacked tools/footer; 31.25: short window.
+       * 30: full-screen shell; 40: filter disclosure/stacked footer; 31.25: short window.
        * Native media queries cannot read var(); keep repeated cutoffs in sync.
        */
       @media (width < 66.5rem), (height < 31.25rem) {
@@ -1387,7 +1527,35 @@
         }
 
         :scope > aside > section {
-          display: none;
+          display: contents;
+
+          > h3,
+          > .preview-content:not([popover]) {
+            display: none;
+          }
+        }
+
+        .preview-toggle {
+          display: block;
+        }
+
+        .selection-status:has(.preview-toggle:enabled) {
+          min-block-size: 1.3125rem;
+          padding-inline-start: 1.125rem;
+
+          &:has(output[data-state="blocked"]) {
+            padding-inline-start: 2.625rem;
+
+            .selection-alert {
+              position: absolute;
+              inset-inline-start: 0;
+              inset-block-start: 0.1875rem;
+            }
+
+            .preview-toggle > svg {
+              inset-inline-start: 1.5rem;
+            }
+          }
         }
       }
 
@@ -1437,22 +1605,34 @@
         }
       }
 
-      @media (width < 40rem) {
+      @media (width < 40rem), (height < 31.25rem) {
         .catalog-tools {
-          flex-direction: column;
-          align-items: stretch;
-          gap: var(--block-inner-pad);
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          align-items: end;
+          gap: var(--block-inner-pad) 0;
 
           > search {
-            flex: none;
+            grid-column: 1;
+          }
+
+          > .filter-toggle {
+            display: block;
+            grid-column: 2;
+          }
+
+          > .filters {
+            grid-column: 1 / -1;
           }
         }
+      }
 
+      @media (width < 40rem) {
         :scope > footer form {
           display: grid;
           grid-template-columns: minmax(0, 1fr) min(8rem, 50%);
 
-          output {
+          .selection-status {
             grid-column: 1 / -1;
             margin: 0;
           }
@@ -1481,19 +1661,27 @@
 
       @media (height < 31.25rem) and (width >= 40rem) {
         :scope[open] {
-          grid-template-columns: auto auto minmax(0, 1fr) auto;
+          grid-template-columns: auto auto minmax(0, 1fr) auto auto;
           grid-template-rows: auto minmax(0, 1fr) auto;
           grid-template-areas:
-            "title counter search close"
-            "list list list list"
-            "footer footer footer footer";
-          column-gap: var(--sm-pad);
+            "title counter search filter close"
+            "list list list list list"
+            "footer footer footer footer footer";
+          column-gap: 0;
 
-          &:has(.filters) {
+          &:has(.filters:not([hidden])) {
             grid-template-rows: auto auto minmax(0, 1fr) auto;
             grid-template-areas:
+              "title counter search filter close"
+              "filters filters filters filters filters"
+              "list list list list list"
+              "footer footer footer footer footer";
+          }
+
+          &:not(:has(.filter-toggle)) {
+            grid-template-columns: auto auto minmax(0, 1fr) auto;
+            grid-template-areas:
               "title counter search close"
-              "filters filters filters filters"
               "list list list list"
               "footer footer footer footer";
           }
@@ -1505,6 +1693,11 @@
         }
 
         :scope > header {
+          h2,
+          h2 + :not(form) {
+            margin-inline-end: var(--sm-pad);
+          }
+
           h2 {
             grid-area: title;
             align-self: end;
@@ -1518,12 +1711,18 @@
           form {
             grid-area: close;
             align-self: end;
+            margin-inline-start: var(--sm-pad);
           }
         }
 
         .catalog-tools {
           > search {
             grid-area: search;
+          }
+
+          > .filter-toggle {
+            grid-area: filter;
+            align-self: end;
           }
 
           > .filters {
