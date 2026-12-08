@@ -25,6 +25,7 @@
   "scripts": {
     "start": "node --env-file-if-exists=config/nagara.production.env src/server.mts",
     "start:dev": "node --env-file-if-exists=config/nagara.development.env scripts/watcher.mts",
+    "start:dev:tailnet": "node --env-file-if-exists=config/nagara.development.env --env-file-if-exists=config/nagara.tailnet.env scripts/watcher.mts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --experimental-test-module-mocks --test test/**/*.test.mts"
   },
