@@ -12,6 +12,8 @@
  * layouts; resizing never rebuilds the controls or selection. Compact
  * tools disclose their filters; the same preview becomes a native popover
  * opened by the footer on one-column layouts (DS §responsive).
+ * Coarse pointers open without focusing search. Search's Enter action
+ * focuses the first visible result, never a choice or the commit button.
  *
  * Lifetime invariants:
  *   - Mounted on `document.body`, not inside the calling host: hosts
@@ -200,6 +202,7 @@ export function openCatalogDialog(options) {
     dialog.querySelector(".catalog-tools > search button")
   );
   searchInput.placeholder = search?.placeholder ?? "Type to search";
+  searchInput.autofocus = !matchMedia("(pointer: coarse)").matches;
   const previewRegion = /** @type {HTMLElement} */ (
     dialog.querySelector(":scope > aside > section > .preview-content")
   );
@@ -533,6 +536,14 @@ export function openCatalogDialog(options) {
     applyVisibility();
   };
   searchInput.addEventListener("input", updateSearch);
+  searchInput.addEventListener("keydown", (event) => {
+    // IME confirmation can follow compositionend: isComposing is then false,
+    // but the legacy 229 marker still prevents Search from moving focus.
+    if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    // Focus the result wrapper, not a radio or hint: navigation must not select.
+    records.find(({ item }) => !item.hidden)?.item.focus();
+  });
   clearSearchButton.addEventListener("click", () => {
     searchInput.value = "";
     updateSearch();
@@ -598,6 +609,7 @@ export function openCatalogDialog(options) {
     const list = document.createElement("ul");
     records = visible.map((entry) => {
       const item = document.createElement("li");
+      item.tabIndex = -1;
       /** @type {CardRecord} */
       const record = { entry, item, haystack: searchHaystack(entry, fields) };
       list.append(item);
@@ -715,7 +727,7 @@ function buildSkeleton(title, header, commitLabel) {
           </svg>
           <label>
             <span>Search</span>
-            <input type="search" autocomplete="off" autofocus />
+            <input type="search" autocomplete="off" enterkeyhint="search" />
           </label>
           <button type="button" aria-label="Clear search" disabled>
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">

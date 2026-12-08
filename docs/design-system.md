@@ -364,10 +364,20 @@ mark, text) always carries it too.
   the separate header / search and stacked footer, with 8 px gaps to
   preserve reading space.
 - **Touch** (`pointer: coarse`): small controls get invisible 44 px tap
-  zones and keep their drawn size. A tap opens what hover would. No
-  autofocus on touch screens. The on-screen keyboard may cover the
-  footer; the layout stays still rather than reflowing around it, and
-  the keyboard's "Search" key moves focus to the first result.
+  zones and keep their drawn size. Reserve space between adjacent
+  targets so the zones do not overlap; tooltip rows and the compact
+  footer status may grow to fit them. A tap opens what hover would.
+  Search autofocus is enabled only when the primary pointer is not
+  coarse; on coarse pointers the native dialog focuses Close instead.
+  The search field advertises `enterkeyhint="search"`. Enter / Search
+  focuses the first visible result's list item, not a choice or tooltip,
+  without selecting or committing; Tab continues into that result.
+  With no results, focus stays in search. IME confirmation is untouched.
+  The on-screen keyboard may cover the footer; the layout stays still
+  rather than reflowing around it. The app and picker fixture viewport
+  use `interactive-widget=resizes-visual`, leaving the layout viewport
+  unchanged in supporting browsers; no keyboard-height resize handler
+  is installed.
 
 ### DS §decor — decorative artwork
 

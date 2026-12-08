@@ -8,7 +8,8 @@ the Figma entries (2026-12-01).
 Parts 3c and 3d complete (2026-12-01). Part 3 is signed off.
 Part 4a complete and signed off (2026-12-03), including the scrollbar
 rail follow-up. Part 4b complete and signed off (2026-12-03);
-4c is next. Part 4 remains partial.
+Part 4c complete and signed off (2026-12-08), including the user's
+native on-screen-keyboard check. Part 4 is complete; 5a is next.
 Open items S and F are resolved.
 **Owner:** user (design authority, reviews every part in the browser,
 commits) + agent (CSS, the behaviour the design adds, browser checks)
@@ -973,6 +974,70 @@ substeps. Substeps run in the listed order.
     moves focus to the first result without committing, and the picker
     remains usable with the on-screen keyboard open. Record actual
     touch / keyboard evidence, not just a resized desktop viewport.
+
+    > ✅ **Completed 2026-12-08.** Divergences from the text above:
+    >
+    > - Native on-screen-keyboard acceptance was verified by the user
+    >   on his phone, separately from the agent's emulated-touch checks.
+    >   Implementation divergences are recorded below.
+
+    **Implementation and emulated-touch checks**
+
+    > ✅ **Completed 2026-12-08.** Divergences from the text above:
+    >
+    > - Search focuses the first visible result's stable list-item
+    >   wrapper, not its first control: a control could be a tooltip
+    >   or radio. No choice is selected. Tab continues into the result.
+    > - Nearby touch zones reserve extra space where needed rather
+    >   than overlapping: search actions, talent levels, tooltip rows
+    >   and the compact footer. The artwork retains its drawn size.
+
+    `pointer: coarse` disables search autofocus before `showModal()`;
+    native opening focus lands on Close. Fine-pointer opening still
+    focuses search. `enterkeyhint="search"` advertises the keyboard
+    action; Enter moves focus without committing, leaves search focused
+    when there are no visible results, and ignores IME confirmation.
+    The app and direct fixture declare `interactive-widget=resizes-visual`
+    so supporting browsers need not reflow the layout viewport around
+    the keyboard. DS §responsive records this contract.
+
+    Chrome Canary checks used mobile contexts with `hasTouch: true`
+    and `isMobile: true`, a matching coarse primary pointer, and
+    trusted `pointerType: "touch"` events from touchscreen taps.
+    All three catalogs passed opening focus, query / Search, Tab into
+    results, selection preservation, clear / chip controls, preview
+    dismissal and 44 px hit-area probes. Radio corner taps selected the
+    intended level. Action and outside-traditions hints opened and
+    closed on successive taps without selecting the underlying choice.
+    IME confirmation was checked with a synthetic composing event.
+    Desktop search autofocus, keyboard selection and explicit commit
+    still work. Loading, error, empty and no-match states retain search
+    focus; blocked and unavailable choices keep their commit / selection
+    guards. Touch Cancel closes the picker. Typecheck and targeted picker /
+    ADR-anchor tests passed.
+
+    Touch-layout checks at 360 × 740, 320 × 568, 844 × 390 and
+    1264 × 864 found no horizontal overflow or clipped footer.
+    These are touch-emulation results, **not native keyboard evidence**:
+    Playwright Enter does not exercise a phone keyboard's Search key,
+    and its viewport override did not shrink `visualViewport` separately
+    from the layout viewport. The agent did not open a native keyboard.
+
+    **Native keyboard acceptance — user verified, 2026-12-08.**
+    Device: Mi 9T running Android; browser: Chrome; keyboard: the
+    standard on-screen keyboard, with no separately installed keyboard
+    app. The user accessed the app from his phone and reported smooth
+    operation, then explicitly confirmed the native-keyboard acceptance
+    check: no keyboard on opening; usable while typing with the keyboard
+    open; Search reaches the first result without selecting or committing;
+    controls remain usable after keyboard dismissal. He signed off 4c.
+    Browser / keyboard versions were not recorded.
+
+    Local review captures (emulated touch, not regression baselines):
+    [traits](../../.playwright-mcp/4c-traits-touch.png),
+    [talents](../../.playwright-mcp/4c-talents-touch.png),
+    [rituals](../../.playwright-mcp/4c-rituals-touch.png),
+    [320 px ritual preview](../../.playwright-mcp/4c-ritual-preview-touch.png).
 - **Part 5 — States and motion.** Hover, `:focus-visible` (focus
   underlines), selected, disabled across every control; open / close
   with `@starting-style`; counter motion; everything instant under
@@ -1032,10 +1097,10 @@ The parent's step-2c gate, owned here:
   - [x] 3b — Talent cards
   - [x] 3c — Ritual cards
   - [x] 3d — Compact previews and tooltips
-- [ ] Part 4 — Layouts
+- [x] Part 4 — Layouts
   - [x] 4a — Responsive geometry
   - [x] 4b — Filter and preview controls
-  - [ ] 4c — Touch and on-screen keyboard
+  - [x] 4c — Touch and on-screen keyboard
 - [ ] Part 5 — States and motion
   - [ ] 5a — States and focus
   - [ ] 5b — Motion and reduced motion

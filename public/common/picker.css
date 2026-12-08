@@ -213,6 +213,10 @@
         > ul {
           list-style: none;
 
+          > li:focus-visible {
+            outline-offset: -0.125rem;
+          }
+
           /* A divider between visible entries; selection shows inside the
              entry (DS §focus), not on the item. */
           > li:not([hidden]) ~ li {
@@ -376,6 +380,7 @@
       }
 
       button {
+        position: relative;
         inline-size: auto;
         min-block-size: 2.375rem;
         padding: 0.25rem 1rem;
@@ -1740,6 +1745,75 @@
 
         :scope > footer {
           padding-block-start: var(--block-align-pad);
+        }
+      }
+
+      @media (pointer: coarse) {
+        /* DS §responsive: enlarge hit areas, not their artwork. */
+        button::before,
+        .talent-entry fieldset > label::before {
+          content: "";
+          position: absolute;
+          inset-inline-start: 50%;
+          inset-block-start: 50%;
+          translate: -50% -50%;
+          inline-size: max(100%, 2.75rem);
+          block-size: max(100%, 2.75rem);
+        }
+
+        /* Reserve room where adjacent targets would otherwise overlap. */
+        .catalog-tools > search {
+          gap: 0.75rem;
+
+          > button {
+            margin-inline-end: 0.75rem;
+          }
+        }
+
+        .catalog-tools > .filters input {
+          inset: -0.375rem 0;
+          inline-size: 100%;
+          block-size: 2.75rem;
+          clip-path: none;
+          opacity: 0;
+        }
+
+        .talent-entry fieldset {
+          gap: 0.75rem;
+
+          > label > input {
+            inset: -0.375rem;
+            inline-size: 2.75rem;
+            block-size: 2.75rem;
+          }
+        }
+
+        button[interestfor] {
+          min-block-size: 2.75rem;
+
+          &[data-part="tradition-mark"] {
+            min-inline-size: 2.75rem;
+            vertical-align: middle;
+
+            > svg {
+              inline-size: 1rem;
+              block-size: 1lh;
+              margin-inline: auto;
+            }
+          }
+        }
+
+        @media (width < 51rem), (height < 31.25rem) {
+          .selection-status:has(.preview-toggle:enabled) {
+            display: flex;
+            align-items: center;
+            min-block-size: 2.75rem;
+
+            .selection-alert {
+              inset-block-start: 50%;
+              translate: 0 -50%;
+            }
+          }
         }
       }
     }
