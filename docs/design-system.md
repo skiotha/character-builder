@@ -335,8 +335,11 @@ mark, text) always carries it too.
   Measure the actual reserved gutter rather than assuming a platform
   width: border-box inline size minus content-box inline size, inline
   padding and borders. The 1 px background line's center sits half a gutter
-  inward from the edge. Overlay scrollbars reserve no gutter: omit the
-  decorative rail there and retain the browser's native scrollbar.
+  inward from the edge. Its ends stop half a gutter short of the list's
+  top and bottom edges, so classic arrow buttons' glyphs cover them;
+  where a gutter has no buttons, the line simply stops short. Overlay
+  scrollbars reserve no gutter: omit the decorative rail there and
+  retain the browser's native scrollbar.
 - **Label / value groups** are one `<dl>` grid with right-aligned labels
   sharing a column that grows to fit the group's longest label. Rows are
   4 px apart. Picker entries define the component-scoped property

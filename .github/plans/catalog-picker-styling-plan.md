@@ -13,8 +13,8 @@ native on-screen-keyboard check. Part 4 is complete.
 Part 5a is complete and signed off (2026-12-12). Part 5b is complete
 and signed off (2026-12-12), after the talent card-hover touch from
 review; Part 5 is complete.
-One gate remains before close-out: the scrollbar rail ends (see
-**Pre-close-out — Scrollbar rail ends**). Close-out remains separate.
+The pre-close-out scrollbar rail-ends gate is complete and signed off
+(2026-12-12); close-out is next.
 Open items S and F are resolved.
 **Owner:** user (design authority, reviews every part in the browser,
 commits) + agent (CSS, the behaviour the design adds, browser checks)
@@ -1258,6 +1258,48 @@ substeps. Substeps run in the listed order.
   **Done when:** the user approves the rail ends in his browser at the
   classic-scrollbar layouts; DS §controls (and Figma, if option 3)
   matches; overlay and phone layouts keep their native scrolling.
+
+  > ✅ **Completed 2026-12-12.** Divergences from the text above:
+  >
+  > - Option 2, with a half-gutter inset rather than the one-gutter
+  >   candidate. Classic buttons are not square (Chromium's thin Fluent
+  >   buttons are 12 DIP long in a 10 DIP bar) and their arrow glyph is
+  >   centered, so a rail that stops half a measured gutter from each
+  >   edge ends under the glyph, between its tip and base. A one-gutter
+  >   inset left a visible gap between each arrow and the line.
+  > - Option 1 has no standards route: no standard property hides the
+  >   buttons. `::-webkit-scrollbar-button` stays excluded (DS
+  >   §controls, D12), and Chrome 121+ ignores it anyway once the
+  >   standard properties are set. Firefox 146+ draws buttons on thin
+  >   Windows scrollbars too.
+  > - Option 3 was not needed: the rail and its Figma components stay,
+  >   and Figma was not edited.
+
+  **User sign-off — 2026-12-12.** The user confirmed the half-gutter
+  inset in his own browser and approved applying it.
+
+  The rail's `background-size` is now
+  `1px calc(100% - var(--list-scrollbar-gutter))`, centered vertically
+  in LTR and RTL. No script changed: the existing `ResizeObserver` still
+  supplies the gutter, and layouts without one still omit the rail.
+  DS §controls records the inset.
+
+  Chrome Canary checks diffed each list end against the same capture
+  without the rail, with the list scrolled so both arrows were live.
+  At the user's 1.25 scale (traits, talents and rituals; traits also in
+  RTL), the old rule showed about 3 CSS px of rail past each arrow tip;
+  the new rule shows none, and the line emerges from under the glyph.
+  Headed launches at device scale factors 1 and 2 (traits) matched.
+  Without buttons (the no-matches scenario, no overflow), the rail stops
+  5–6 px short of each edge. A mobile-emulated 360 × 740 context still
+  reports a zero gutter and no rail, and scrolls natively. Firefox 162
+  was checked only during the investigation, with the same declarations
+  injected: its arrows show only on hover and then cover the ends.
+
+  Local comparison sheets, old rule against new, magnified (not
+  regression baselines):
+  [scale 1.25, LTR / RTL / no buttons](../../.playwright-mcp/rail-ends-dpr125.png),
+  [scale factors 1 and 2](../../.playwright-mcp/rail-ends-dpr1-dpr2.png).
 - **Close-out.** The pre-close-out gate above is signed off; the
   parent's step-2c gate below passes; the parent's Progress ticks
   step 2c; this plan moves to `done/`.
@@ -1308,5 +1350,5 @@ The parent's step-2c gate, owned here:
 - [x] Part 5 — States and motion
   - [x] 5a — States and focus
   - [x] 5b — Motion and reduced motion
-- [ ] Pre-close-out — Scrollbar rail ends
+- [x] Pre-close-out — Scrollbar rail ends
 - [ ] Close-out

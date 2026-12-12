@@ -200,14 +200,16 @@
             var(--border-decor), var(--border-decor)
           );
           background-origin: border-box;
-          background-size: 1px 100%;
+          /* DS §controls: the ends stop half a gutter short, so classic
+             arrow-button glyphs cover them. */
+          background-size: 1px calc(100% - var(--list-scrollbar-gutter));
           background-repeat: no-repeat;
           background-position: right
-            calc((var(--list-scrollbar-gutter) - 1px) / 2) top;
+            calc((var(--list-scrollbar-gutter) - 1px) / 2) center;
 
           &:dir(rtl) {
             background-position: left
-              calc((var(--list-scrollbar-gutter) - 1px) / 2) top;
+              calc((var(--list-scrollbar-gutter) - 1px) / 2) center;
           }
         }
 
