@@ -169,6 +169,27 @@ mark, text) always carries it too.
   move by different amounts.
 - **Nothing important appears instantly.** Value changes cross-fade or
   slide.
+- **Picker timing:** hover poses use 120 ms; search, chip swaps, selection
+  paint and popovers use 160 ms; the dialog and pressed wobble use 180 ms;
+  counter, preview and footer-content changes use 220 ms. Motion eases
+  out; CSS state transitions reverse from their current position. Focus
+  underlines and focus-glyph growth stay immediate, static signals.
+- **Picker surfaces:** the dialog fades and moves `0.5rem` on opening /
+  closing, using `@starting-style` and discrete `display` / `overlay`
+  transitions; hints and the preview popover fade without moving their
+  anchors. Native close still settles the result and restores focus
+  immediately. Only an inert, accessibility-hidden shell survives for the
+  exit; reopening removes it before mounting the next picker. Navigation
+  and caller abort skip the exit.
+- **Picker values:** unchanged counter parts slide to their new positions;
+  new or changed numbers fade / slide in. Identical counter values do not
+  replay. Selection bars interpolate their paint across card rebuilds;
+  changed level discs, preview and footer content fade in without delaying
+  selection or commit eligibility. Static caller headers are untouched.
+- **Chip swaps:** grey fades as the checked yellow drawing wipes in from
+  left to right; unchecking reverses it. Pressed feedback is event-driven,
+  not dependent on `:active`, so preventing mouse focus transfer does not
+  suppress the wobble. Drawing / caption transforms leave hit areas intact.
 - **Loading indicators wait ~300 ms** before showing, so a fast or cached
   load never flashes them. The "Loading…" text is for screen readers
   only (`role="status"`, `aria-busy` on the region). The live status sits
@@ -177,7 +198,9 @@ mark, text) always carries it too.
   pending indicator.
 - **`prefers-reduced-motion`:** every transition and animation stops.
   Static end states (a grown glyph, an underline) stay, so no state
-  depends on motion.
+  depends on motion. Changing the preference while the picker is open
+  cancels running scripted motion as well as CSS motion. Closing releases
+  the preference listener and cancels scripted work.
 
 ### DS §focus — focus and states
 
@@ -239,6 +262,14 @@ mark, text) always carries it too.
   not repeated as chips. Hover rotates the caption without changing the
   stroke or ink. Mouse activation returns focus to search after toggling;
   keyboard and touch activation do not redirect focus.
+- **Search focus during mouse quick actions:** when search already has
+  focus, Clear, source chips, Clear filters and Retry must not blur it
+  between press and release, including a held press. Prevent mouse
+  `pointerdown` focus transfer; for a chip label, forward its mouse click
+  to the native checkbox without the label's extra focus transfer.
+  Activations from elsewhere retain their existing return-to-search path.
+  Keyboard and touch keep native focus; real blurs animate immediately,
+  with no collapse delay or sticky engaged state.
 - **Search clear** is a scripted button outside the field: always present,
   natively disabled and Grey-dim while empty. Clearing returns focus to
   search and leaves any checked filter chips alone. Its alignment follows
@@ -264,8 +295,17 @@ mark, text) always carries it too.
   arrow-key navigation and Space to select. Unpicked discs are grey; the
   selected level and preceding levels use the talent's kind colour.
   Clicking the rest of an unselected multi-level entry selects its first
-  level. Once selected, whole-card clicks preserve that level; only the
+  unowned level, and hovering there rotates that level's disc as a preview.
+  The caller supplies `ownedLevel` (default 0), separately from the pending
+  `selectedLevel`: zero / one / two owned levels target I / II / III.
+  If no levels remain, there is no whole-card hover / click target. The
+  gaps between discs and the discs themselves don't preview it (a disc
+  rotates only when hovered itself). Once selected, whole-card clicks
+  preserve that level and hovering the card previews nothing; only the
   radio group changes it. Native disc / label clicks remain independent.
+  The owned-level input only determines the default card target;
+  eligibility, learned-level presentation and upgrade pricing are
+  caller-owned, not inferred by this renderer.
   A single-level talent has one name button and whole-card click
   forwarding, not a one-option radio; its decorative disc is Grey-dim
   until selected. Text selection must not choose the entry.

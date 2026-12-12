@@ -1,5 +1,5 @@
 @layer picker {
-  @layer tokens, reset, shell, controls, entries, responsive;
+  @layer tokens, reset, shell, controls, entries, responsive, motion;
 
   @layer tokens {
     :root {
@@ -98,16 +98,17 @@
           var(--picker-font-body);
         overflow: clip;
 
+        grid-template-columns: minmax(0, 1fr) 25.625rem;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        grid-template-areas:
+          "header header"
+          "list aside"
+          "footer footer";
+        column-gap: var(--block-outer-pad);
+        row-gap: var(--block-outer-pad);
+
         &[open] {
           display: grid;
-          grid-template-columns: minmax(0, 1fr) 25.625rem;
-          grid-template-rows: auto minmax(0, 1fr) auto;
-          grid-template-areas:
-            "header header"
-            "list aside"
-            "footer footer";
-          column-gap: var(--block-outer-pad);
-          row-gap: var(--block-outer-pad);
         }
 
         &::backdrop {
@@ -956,12 +957,6 @@
           animation: picker-loading 1.2s linear infinite;
         }
 
-        :scope > section > .catalog-message button > span,
-        .catalog-tools > search button svg,
-        .catalog-tools > .filters label > span {
-          transition: rotate 120ms ease-out;
-        }
-
         @keyframes picker-loading {
           to {
             rotate: 1turn;
@@ -1528,18 +1523,14 @@
 
         @media (hover: hover) {
           label:hover:not(:has(:focus-visible)) > svg,
+          &:hover:not(:has(fieldset:hover, :focus-visible))
+            label[data-card-click]
+            > svg,
           &[data-single-level]:hover:not(:has(:focus-visible))
             [data-part="levels"]
             > svg {
             rotate: 12deg;
           }
-        }
-      }
-
-      @media (prefers-reduced-motion: no-preference) {
-        .trait-entry > ol > li button > svg,
-        .talent-entry [data-part="levels"] svg {
-          transition: rotate 120ms ease-out;
         }
       }
     }
@@ -1554,7 +1545,7 @@
        * Native media queries cannot read var(); keep repeated cutoffs in sync.
        */
       @media (width < 66.5rem), (height < 31.25rem) {
-        :scope[open] {
+        :scope {
           grid-template-columns: minmax(0, 1fr) 12rem;
           grid-template-rows: auto auto minmax(0, 1fr) auto;
           grid-template-areas:
@@ -1607,7 +1598,7 @@
       }
 
       @media (width < 51rem), (height < 31.25rem) {
-        :scope[open] {
+        :scope {
           grid-template-columns: minmax(0, 1fr);
           grid-template-areas: "header" "tools" "list" "footer";
         }
@@ -1746,7 +1737,7 @@
       }
 
       @media (height < 31.25rem) and (width >= 40rem) {
-        :scope[open] {
+        :scope {
           grid-template-columns: auto auto minmax(0, 1fr) auto auto;
           grid-template-rows: auto minmax(0, 1fr) auto;
           grid-template-areas:
@@ -1818,7 +1809,7 @@
       }
 
       @media (height < 31.25rem) and (width < 40rem) {
-        :scope[open],
+        :scope,
         .catalog-tools,
         :scope > footer form {
           gap: var(--block-align-pad);
@@ -1895,6 +1886,142 @@
               translate: 0 -50%;
             }
           }
+        }
+      }
+    }
+  }
+
+  @layer motion {
+    @scope (dialog.catalog-dialog) {
+      @media (prefers-reduced-motion: no-preference) {
+        :scope {
+          opacity: 0;
+          translate: 0 0.5rem;
+          transition: opacity 180ms ease-out, translate 180ms ease-out,
+            display 180ms allow-discrete, overlay 180ms allow-discrete;
+
+          &[open] {
+            opacity: 1;
+            translate: 0 0;
+          }
+
+          &::backdrop {
+            opacity: 0;
+            transition: opacity 180ms ease-out, display 180ms allow-discrete,
+              overlay 180ms allow-discrete;
+          }
+
+          &[open]::backdrop {
+            opacity: 1;
+          }
+
+          &:not([open]),
+          &:not([open])::backdrop {
+            pointer-events: none;
+          }
+        }
+
+        @starting-style {
+          :scope[open] {
+            opacity: 0;
+            translate: 0 0.5rem;
+          }
+
+          :scope[open]::backdrop {
+            opacity: 0;
+          }
+        }
+
+        [popover] {
+          opacity: 0;
+          transition: opacity 160ms ease-out, display 160ms allow-discrete,
+            overlay 160ms allow-discrete;
+
+          &:popover-open {
+            opacity: 1;
+          }
+
+          &:not(:popover-open) {
+            pointer-events: none;
+          }
+        }
+
+        @starting-style {
+          [popover]:popover-open {
+            opacity: 0;
+          }
+        }
+
+        .text-button > span,
+        .text-button.primary::after,
+        button > svg,
+        .talent-entry [data-part="levels"] svg,
+        .catalog-tools > .filters label > span {
+          transition: rotate 120ms ease-out, translate 120ms ease-out;
+        }
+
+        .ritual-entry > h3 button {
+          transition: translate 120ms ease-out;
+        }
+
+        .text-button {
+          transition: color 160ms ease-out;
+        }
+
+        .text-button.primary::after {
+          transition: rotate 120ms ease-out, background-color 160ms ease-out;
+        }
+
+        .catalog-tools > search {
+          > svg,
+          > button {
+            transition: margin-block-end 160ms ease-out, color 160ms ease-out;
+          }
+
+          label > span {
+            transition: inset-block-end 160ms ease-out, translate 160ms ease-out;
+          }
+
+          input {
+            transition: block-size 160ms ease-out, background-color 160ms ease-out,
+              border-color 160ms ease-out, color 160ms ease-out;
+          }
+
+          input::placeholder {
+            transition: color 160ms ease-out;
+          }
+        }
+
+        .catalog-tools > .filters label {
+          &::before {
+            transition: opacity 160ms ease-out;
+          }
+
+          &::after {
+            opacity: 1;
+            clip-path: inset(0 100% 0 0);
+            transition: clip-path 160ms ease-out;
+          }
+
+          &:has(:checked)::after {
+            clip-path: inset(0);
+          }
+        }
+      }
+
+      :scope[data-skip-motion],
+      :scope[data-skip-motion]::backdrop {
+        transition: none;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        :scope,
+        :scope::backdrop,
+        :scope *,
+        :scope *::before,
+        :scope *::after {
+          transition: none;
+          animation: none;
         }
       }
     }

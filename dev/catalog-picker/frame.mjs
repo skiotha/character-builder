@@ -36,6 +36,13 @@ const SOURCE_FILTERS = {
   rituals: [],
 };
 
+// Cartographer ownership probes; XP remains fixed display data, not upgrade pricing.
+const OWNED_TALENT_LEVELS = new Map([
+  ["owned-one", 1],
+  ["owned-two", 2],
+  ["owned-all", 3],
+]);
+
 const params = new URLSearchParams(location.search);
 const requestedCatalog = params.get("catalog");
 const requestedScenario = params.get("scenario");
@@ -105,6 +112,9 @@ function buildTalentCard(entry, select, selection) {
       name: entry.name,
       description: entry.description,
       ...card,
+      ownedLevel: entry.id === "cartographer"
+        ? OWNED_TALENT_LEVELS.get(scenario)
+        : undefined,
     },
     {
       selectedLevel: selection?.detail.level,

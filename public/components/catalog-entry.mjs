@@ -19,7 +19,9 @@
  * Multiple levels use native radios; a single-level entry uses a name
  * button with whole-card click forwarding and a decorative level disc.
  * Clicking elsewhere in an unselected multi-level entry picks its first
- * level; whole-card clicks never replace an already selected level.
+ * unowned level, and hovering there rotates that level's disc; whole-card
+ * clicks never replace an already selected level. Ownership is caller-fed,
+ * separate from the pending picker selection.
  * Costs and gains are display strings supplied by the caller.
  *
  * Ritual entry: an untiered name button, description and traditions.
@@ -163,13 +165,16 @@ export function renderTraitEntry(view, { selectedTier = null, onSelect }) {
  * @property {MetaLine[]} [meta] - Check attributes, when present
  * @property {string} cost - Unselected cost text, e.g. "5 / 10 / 15 XP"
  * @property {TalentLevelView[]} levels - One or three levels, lowest first
+ * @property {number} [ownedLevel] - Highest already learned level, default 0;
+ *   determines the multi-level card's next-level hover / click target
  */
 
 /**
  * Build a talent entry. A selected level lights its disc and preceding
  * discs; only that level's radio is checked. Single-level talents expose
  * one name button instead of a redundant one-option radio group. Clicking
- * outside a radio group selects its first level only while unselected.
+ * outside a radio group selects its first unowned level only while
+ * unselected; if none remain, card hover / click has no next-level target.
  * @param {TalentEntryView} view
  * @param {{ selectedLevel?: number | null, onSelect: (level: number) => void }} options
  * @returns {HTMLElement}
@@ -180,6 +185,9 @@ export function renderTalentEntry(view, { selectedLevel = null, onSelect }) {
   entry.dataset.kind = view.kind;
   const selectedIndex = view.levels.findIndex(
     ({ level }) => level === selectedLevel,
+  );
+  const nextIndex = view.levels.findIndex(
+    ({ level }) => level > (view.ownedLevel ?? 0),
   );
   if (selectedIndex >= 0) entry.dataset.selected = "";
 
@@ -229,7 +237,9 @@ export function renderTalentEntry(view, { selectedLevel = null, onSelect }) {
       });
       label.append(input, icon(LEVEL_ICONS[level.level]));
       levels.append(label);
-      if (index === 0 && selectedIndex < 0) {
+      if (index === nextIndex && selectedIndex < 0) {
+        // Whole-entry hover previews the disc a card click selects (DS §controls).
+        label.dataset.cardClick = "";
         forwardClicks(entry, input, levels);
       }
     });

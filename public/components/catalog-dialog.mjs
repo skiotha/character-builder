@@ -24,8 +24,9 @@
  *     `hashchange` (browser Back) and on the caller's `AbortSignal`.
  *   - Every close path — ✕, Cancel, Escape, outside click, navigation,
  *     abort, commit — funnels through the native `close` event, which
- *     settles the promise exactly once, removes the element and restores
- *     focus. Only commit resolves non-`null`.
+ *     settles the promise exactly once and restores focus. An inert shell
+ *     remains only for its CSS exit transition; reopening removes it first.
+ *     Only commit resolves non-`null`.
  *   - One dialog at a time: opening while one is open resolves `null`.
  *   - The search controls and filter checkboxes sit outside the
  *     `method="dialog"` forms, so Enter in them can never implicitly submit
@@ -68,6 +69,8 @@ const FOCUSABLE =
 
 /** @type {HTMLDialogElement|null} */
 let openDialog = null;
+/** @type {HTMLDialogElement|null} */
+let exitingDialog = null;
 
 /**
  * @typedef {object} Selection
@@ -166,6 +169,8 @@ export function openCatalogDialog(options) {
   } = options;
 
   if (openDialog || signal?.aborted) return Promise.resolve(null);
+  exitingDialog?.remove();
+  exitingDialog = null;
 
   const opener =
     document.activeElement instanceof HTMLElement &&
@@ -186,6 +191,7 @@ export function openCatalogDialog(options) {
 
   const staticHeader = typeof header === "function" ? undefined : header;
   const dialog = buildSkeleton(title, staticHeader, commitLabel);
+  const motion = createMotion(dialog);
   const heading = /** @type {HTMLElement} */ (
     dialog.querySelector("h2")
   );
@@ -343,6 +349,10 @@ export function openCatalogDialog(options) {
   };
 
   const close = () => dialog.close();
+  const dismissImmediately = () => {
+    dialog.dataset.skipMotion = "";
+    close();
+  };
 
   dialog.addEventListener("close", () => {
     if (settled) return;
@@ -353,9 +363,22 @@ export function openCatalogDialog(options) {
     layoutObserver.disconnect();
     cancelAnimationFrame(layoutFrame);
     openDialog = null;
-    window.removeEventListener("hashchange", close);
-    signal?.removeEventListener("abort", close);
-    dialog.remove();
+    window.removeEventListener("hashchange", dismissImmediately);
+    signal?.removeEventListener("abort", dismissImmediately);
+    motion.dispose();
+    dialog.inert = true;
+    dialog.setAttribute("aria-hidden", "true");
+    const exit = dialog.getAnimations();
+    if (exit.length) {
+      exitingDialog = dialog;
+      // Cancellation (reduced motion or an immediate reopen) also ends the exit.
+      Promise.allSettled(exit.map((animation) => animation.finished)).then(() => {
+        dialog.remove();
+        if (exitingDialog === dialog) exitingDialog = null;
+      });
+    } else {
+      dialog.remove();
+    }
     restoreFocus(opener, returnFocus);
     resolve(result);
   });
@@ -376,8 +399,8 @@ export function openCatalogDialog(options) {
     });
   }
 
-  window.addEventListener("hashchange", close);
-  signal?.addEventListener("abort", close);
+  window.addEventListener("hashchange", dismissImmediately);
+  signal?.addEventListener("abort", dismissImmediately);
 
   // A hover-opened hint need not have its own native Escape gesture.
   // Consume that key here rather than letting it also cancel the modal.
@@ -437,7 +460,19 @@ export function openCatalogDialog(options) {
   const rerender = (record) => {
     const before = focusables(record.item);
     const index = before.findIndex((el) => el === document.activeElement);
+    const paint = entryPaint(record.item);
     renderRecord(record);
+    entryPaint(record.item).forEach(({ element, color }, i) => {
+      const previous = paint[i];
+      if (!previous || color === previous.color) return;
+      if (element instanceof SVGElement) {
+        motion.animate(element, [{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
+      } else {
+        motion.animate(element, [
+          { backgroundColor: previous.color }, { backgroundColor: color },
+        ], { duration: 160, pseudoElement: "::before" });
+      }
+    });
     if (index < 0) return;
 
     const after = focusables(record.item);
@@ -467,6 +502,7 @@ export function openCatalogDialog(options) {
   };
 
   const showPreview = () => {
+    const previous = previewRegion.textContent;
     let content;
     previewRegion.dataset.state = selection ? "selected" : "empty";
     if (!selection) {
@@ -482,6 +518,7 @@ export function openCatalogDialog(options) {
       content.textContent = entry.name ?? entry.id ?? "";
     }
     previewRegion.replaceChildren(content);
+    if (previous !== content.textContent) motion.reveal(content);
   };
 
   const updateCommit = () => {
@@ -496,12 +533,33 @@ export function openCatalogDialog(options) {
     if (typeof header === "function") {
       const nextHeader = header(selection, verdict);
       if (nextHeader !== renderedHeader) {
+        const before = counterPositions(renderedHeader);
+        for (const animation of renderedHeader?.getAnimations({ subtree: true }) ?? []) {
+          animation.cancel();
+        }
         renderedHeader?.parentNode?.removeChild(renderedHeader);
         if (nextHeader) heading.after(nextHeader);
         renderedHeader = nextHeader;
+        for (const part of nextHeader?.matches(".picker-counter")
+          ? nextHeader.children : []) {
+          if (!(part instanceof HTMLElement) || !part.checkVisibility()) continue;
+          const old = before.get(part.dataset.part);
+          const rect = part.getBoundingClientRect();
+          if (old && old.text === part.textContent) {
+            if (old.x !== rect.x) {
+              motion.animate(part, [
+                { translate: `${old.x - rect.x}px 0` },
+                { translate: "0 0" },
+              ]);
+            }
+          } else {
+            motion.reveal(part);
+          }
+        }
       }
     }
 
+    const previousReason = reasonContent.textContent;
     if (renderSelectionStatus) {
       reasonLine.dataset.state = !selection
         ? "empty"
@@ -523,6 +581,7 @@ export function openCatalogDialog(options) {
       delete reasonLine.dataset.state;
       reasonContent.textContent = typeof verdict === "string" ? verdict : "";
     }
+    if (previousReason !== reasonContent.textContent) motion.reveal(reasonContent);
   };
 
   commitButton.addEventListener("click", () => {
@@ -549,6 +608,17 @@ export function openCatalogDialog(options) {
     updateSearch();
     searchInput.focus();
   });
+  dialog.addEventListener("pointerdown", (event) => {
+    if (
+      event.pointerType !== "mouse" || event.button !== 0 ||
+      document.activeElement !== searchInput || !(event.target instanceof Element)
+    ) return;
+    // Suppress the mouse's default focus transfer, not the subsequent activation.
+    // Pointer type excludes touch's compatibility mouse events (DS §controls).
+    if (event.target.closest(
+      ".catalog-tools > search button, .filters label, .catalog-message button",
+    )) event.preventDefault();
+  });
 
   if (filters.length) {
     filterRow.append(
@@ -559,13 +629,18 @@ export function openCatalogDialog(options) {
         applyVisibility();
       }),
     );
-    // Wait for the label's checkbox click; keyboard and touch keep native focus.
+    // Label activation otherwise focuses its input even after pointerdown was
+    // cancelled. Forward just the mouse activation; keyboard/touch stay native.
     filterRow.addEventListener("click", (event) => {
-      if (
-        event.pointerType === "mouse" &&
-        event.target instanceof HTMLInputElement
-      ) {
+      if (event.pointerType !== "mouse") return;
+      if (event.target instanceof HTMLInputElement) {
         searchInput.focus();
+      } else if (document.activeElement === searchInput && event.target instanceof Element) {
+        const input = event.target.closest("label")?.querySelector("input");
+        if (input) {
+          event.preventDefault();
+          input.click();
+        }
       }
     });
     filterButton.after(filterRow);
@@ -801,6 +876,107 @@ function tiltFor(id) {
   let seed = 0;
   for (const char of id) seed = (seed * 31 + char.charCodeAt(0)) >>> 0;
   return `${seed % 7 - 3}deg`;
+}
+
+/**
+ * Capture only visible counter parts before their caller replaces the header.
+ * @param {Element|null} counter
+ * @returns {Map<string, { x: number, text: string|null }>}
+ */
+function counterPositions(counter) {
+  const positions = new Map();
+  if (!counter?.isConnected || !counter.matches(".picker-counter")) return positions;
+  for (const part of counter.children) {
+    if (part instanceof HTMLElement && part.dataset.part && part.checkVisibility()) {
+      positions.set(part.dataset.part, {
+        x: part.getBoundingClientRect().x, text: part.textContent,
+      });
+    }
+  }
+  return positions;
+}
+
+/**
+ * Capture selection paint, in stable card order, across a card rebuild.
+ * @param {Element} root
+ * @returns {{ element: Element, color: string }[]}
+ */
+function entryPaint(root) {
+  return [...root.querySelectorAll(
+    '.trait-entry > ol > li, .talent-entry > [data-part="body"], ' +
+    '.ritual-entry > [data-part="body"], svg',
+  )].map((element) => ({
+    element,
+    color: element instanceof SVGElement
+      ? getComputedStyle(element).getPropertyValue("--grade-disc")
+      : getComputedStyle(element, "::before").backgroundColor,
+  }));
+}
+
+/**
+ * Own scripted motion for this dialog's lifetime. CSS owns persistent state
+ * transitions; replacement content and pressed feedback use Web Animations.
+ * @param {HTMLDialogElement} dialog
+ * @returns {{ animate: (element: Element, frames: Keyframe[], options?: KeyframeAnimationOptions) => void, reveal: (node: Node) => void, dispose: () => void }}
+ */
+function createMotion(dialog) {
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const listeners = new AbortController();
+  /** @type {Set<Animation>} */
+  const animations = new Set();
+  const cancel = () => {
+    for (const animation of animations) animation.cancel();
+    animations.clear();
+  };
+  reduced.addEventListener("change", () => {
+    if (reduced.matches) cancel();
+  }, { signal: listeners.signal });
+  const animate = (element, frames, options = {}) => {
+    if (reduced.matches || !dialog.open || !element.isConnected) return;
+    const animation = element.animate(frames, {
+      duration: 220, easing: "ease-out", ...options,
+    });
+    animations.add(animation);
+    const release = () => animations.delete(animation);
+    animation.addEventListener("finish", release, { once: true });
+    animation.addEventListener("cancel", release, { once: true });
+  };
+  const press = (target) => {
+    if (!(target instanceof Element)) return;
+    const control = target.closest("button, .filters label, .talent-entry label");
+    if (!control || control.matches(":disabled, [aria-disabled=true]")) return;
+    const art = control.querySelector(":scope > svg, :scope > span") ?? control;
+    for (const animation of art.getAnimations()) {
+      if (animation.id === "picker-press") animation.cancel();
+    }
+    animate(art, [
+      { transform: "rotate(0deg)" },
+      { transform: "rotate(-5deg)", offset: 0.3 },
+      { transform: "rotate(3deg)", offset: 0.65 },
+      { transform: "rotate(0deg)" },
+    ], { duration: 180, id: "picker-press" });
+  };
+  dialog.addEventListener("pointerdown", (event) => {
+    if (event.button === 0) press(event.target);
+  }, { signal: listeners.signal });
+  dialog.addEventListener("keydown", (event) => {
+    if (!event.repeat && (event.key === " " || event.key === "Enter")) {
+      press(event.target);
+    }
+  }, { signal: listeners.signal });
+  return {
+    animate,
+    reveal: (node) => {
+      if (node instanceof Element) animate(node, [
+        { opacity: 0, translate: "0 0.25rem" },
+        { opacity: 1, translate: "0 0" },
+      ]);
+    },
+    dispose: () => {
+      listeners.abort();
+      cancel();
+    },
+  };
 }
 
 /**

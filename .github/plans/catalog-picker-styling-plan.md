@@ -10,8 +10,11 @@ Part 4a complete and signed off (2026-12-03), including the scrollbar
 rail follow-up. Part 4b complete and signed off (2026-12-03);
 Part 4c complete and signed off (2026-12-08), including the user's
 native on-screen-keyboard check. Part 4 is complete.
-Part 5a is complete and signed off (2026-12-12). Part 5b is next;
-its search-refocus approach is approved.
+Part 5a is complete and signed off (2026-12-12). Part 5b is complete
+and signed off (2026-12-12), after the talent card-hover touch from
+review; Part 5 is complete.
+One gate remains before close-out: the scrollbar rail ends (see
+**Pre-close-out — Scrollbar rail ends**). Close-out remains separate.
 Open items S and F are resolved.
 **Owner:** user (design authority, reviews every part in the browser,
 commits) + agent (CSS, the behaviour the design adds, browser checks)
@@ -156,15 +159,16 @@ Moved from the parent's step 2c:
   stroke and ink unchanged. Only real hover triggers it, and reduced
   motion makes the change instant.
 - **Counter markup and motion** (design D24): one cross-fading element or
-  two (old slides left, "→ new" fades in). The choice follows the markup;
-  settle in part 1.
+  two (old slides left, "→ new" fades in). **Resolved in 5b, 2026-12-12:**
+  keep the separate parts settled in 1b; unchanged parts slide to their new
+  positions and new / changed values fade and slide in. No new pricing logic.
 - **Tooltip route** (design D17): implemented in 3d with hint popovers,
   native interest on hover / focus, tap toggling and CSS anchor positioning.
 - **Long Traditions value** in the 192 px preview (design D34): follow
   Figma and truncate the value only; keep the mark visible and operable.
 - **Search focus across refocus** (exploration, raised by the user
-  2026-11-23). **Option 2 approved 2026-12-12; implementation stays in
-  5b.** Keep the refocus behaviour, but let the
+  2026-11-23). **Option 2 approved and implemented 2026-12-12 in
+  5b; signed off with 5b 2026-12-12.** Keep the refocus behaviour, but let the
   focused search look persist through quick actions. Every control that
   hands focus back to search does so on `click`: the ✕ clear, mouse chip
   clicks, Clear filters and Retry. Between `mousedown` and `click` the
@@ -197,8 +201,10 @@ Moved from the parent's step 2c:
     Use it only if options 1–2 fall short.
   - **Decision:** preserve focus for mouse quick actions (option 2),
     without a collapse delay or sticky engaged state. Touch and keyboard
-    keep native focus behaviour. Verify the pressed-wobble interaction
-    when implementing 5b.
+    keep native focus behaviour. Implementation prevents mouse
+    `pointerdown` and forwards mouse label activation to its checkbox
+    without the label's separate focus transfer. Pressed wobble is
+    event-driven, not `:active`-dependent; the browser check preserved it.
 - **Browser results back into Figma.** When a browser round changes the
   look, the agent proposes the matching Figma change; it writes only
   when the user asks (**ui-figma-source**).
@@ -1053,10 +1059,10 @@ substeps. Substeps run in the listed order.
   `prefers-reduced-motion` (DS §motion, DS §focus). **Done when:** a
   keyboard-only run reaches and shows every control; reduced motion
   turns the animation off.
-  > ⏳ **Partial — 5a complete and signed off 2026-12-12.**
-  > Deferred parts: transitions, search-refocus handling, counter motion,
-  > chip wipes and pressed wobble in **5b**; the final cross-plan gate
-  > in **Close-out**.
+  > ✅ **Completed 2026-12-12.**
+  > Divergences from the text above: none beyond those recorded under
+  > 5a–5b. The final cross-plan gate stays in **Close-out**, after the
+  > **Pre-close-out — Scrollbar rail ends** gate.
   - **5a — States and focus.** Complete hover, focus-visible, selected
     and disabled presentation across the dialog, cards and popovers.
     **Done when:** the keyboard-only pass reaches every available
@@ -1118,8 +1124,143 @@ substeps. Substeps run in the listed order.
     **Done when:** transitions behave correctly during interaction and
     reduced motion makes them instant without changing selection,
     dismissal or focus behaviour.
-- **Close-out.** The parent's step-2c gate below passes; the parent's
-  Progress ticks step 2c; this plan moves to `done/`.
+    > ✅ **Completed 2026-12-12.** Divergences from the text above:
+    >
+    > - Search focus preservation cancels mouse `pointerdown` (not just
+    >   `mousedown`) and activates a chip's native checkbox directly,
+    >   because the label's own click still moved focus to the checkbox.
+    > - The pressed wobble is event-driven (Web Animations), not keyed on
+    >   `:active`.
+    > - Closing keeps a closed, inert, accessibility-hidden exit shell
+    >   until the CSS exit ends, so settlement and focus restoration stay
+    >   immediate.
+    > - Selection paint (bars, discs, ranks) fades across card rebuilds,
+    >   which the text above did not list.
+    > - Added from review: hovering an unselected multi-level talent card
+    >   rotates the disc a card click would select (see the sign-off
+    >   paragraph below).
+    >
+    > The full-suite and final cross-plan gate stay in **Close-out**;
+    > final SVG replacement remains the separate DS §assets work.
+
+    **User sign-off — 2026-12-12.** The user reviewed the motion in the
+    browser and accepted 5b and Part 5 on one condition: hovering the
+    card of an unselected multi-level talent should rotate the disc that
+    a card click selects, as single-level cards and individual discs
+    already did. The forwarded level's label now carries
+    `data-card-click`; card hover rotates its disc unless the level group
+    is hovered or a control inside the card has keyboard focus. Disc hover
+    still rotates only that disc, and selected entries get no card-hover
+    preview. The renderer accepts a caller-supplied `ownedLevel`, separate
+    from the pending selection, and shares the first unowned level as its
+    hover / click target: I with none owned, II with one owned, III with
+    two owned, no target with all owned. Both renderer actions are built;
+    wiring actual character ownership, learned-level presentation,
+    eligibility and upgrade pricing remains the parent's step-5 obligation.
+    The scrollbar rail gate below is scheduled, not built.
+
+    Chrome Canary checked the Cartographer fixture: card name and
+    description hover rotate the first unowned disc only and animate.
+    `browse`, `owned-one`, `owned-two` and `owned-all` verified hover and
+    whole-card click targets I, II, III and none respectively. These are
+    fixed gallery inputs, not live ownership or incremental-price tests.
+    Hovering an individual disc rotates only that disc; the gap between
+    discs previews nothing. After selection, card hover rotates
+    nothing while disc hover still works. Keyboard focus suppresses the
+    preview, single-level hover is unchanged, and reduced motion applies
+    the pose without an animation. Selecting another card and returning
+    restores the ownership-aware target; touch selects the next level
+    without a hover pose. No console errors. Typecheck and targeted picker
+    tests passed. Local captures:
+    [unowned talent](../../.playwright-mcp/5b-talent-card-hover.png),
+    [two levels owned: level III hover](../../.playwright-mcp/5b-talent-owned-two-hover.png).
+
+    CSS owns surface open / close, hover poses, search geometry / colours
+    and the grey-fade / yellow-wipe chip swap. Web Animations handle
+    replaced counter / preview / footer content, selection paint across
+    card rebuilds, and pressed wobble without relying on `:active`.
+    Timing and lifecycle contracts are recorded in DS §motion.
+    Existing markup chooses D24's separate-parts route: unchanged counter
+    parts slide to their new positions and new / changed values fade in;
+    unchanged values do not replay. Static-header callers are untouched.
+
+    Search remains focused throughout mouse Clear, source-chip, Clear
+    filters and Retry actions, including a held press. Native label click
+    forwarding needed special handling: cancelling pointerdown alone
+    still let the label briefly focus its checkbox. The mouse-only path
+    now activates the native checkbox without that transfer. Keyboard
+    and touch behaviour is unchanged; no delayed collapse was introduced.
+
+    Native dismissal still settles once and restores focus immediately.
+    A closed, inert, accessibility-hidden shell remains only until its
+    CSS exit ends; reopening removes it before new ids are mounted.
+    Navigation / abort remove it without animation. The infinite loader
+    cannot delay removal. Reduced motion disables CSS and scripted motion,
+    including a preference change during an animation, while preserving
+    focus indicators and end states.
+
+    Chrome Canary checks measured intermediate opening / closing,
+    search-height, counter and chip-wipe states, rather than inferring
+    motion from the final screenshot. All three catalogs passed counter
+    projection, unchanged-value handling, long mouse presses without
+    search blur, selection / commit guards, keyboard focus, nested hint /
+    preview dismissal, and reduced-motion checks. Close, Cancel, Escape,
+    backdrop, navigation, abort and commit each retained their result,
+    single settlement, restored focus and immediate-reopen behaviour.
+    Retry, static headers, text-node previews and late load settlement
+    after close were checked separately. Touch emulation retained
+    opening focus, native chip focus, preview taps and commit; no new
+    native on-screen-keyboard claim is made.
+
+    The six viewport / dialog pairs recorded in 5a were rechecked for
+    all three catalogs in the blocked state: no horizontal overflow,
+    footer still visible, and compact previews within the viewport.
+    Rapid talent radio-arrow changes preserved focus, the final level /
+    counter and a fully settled animation state; unavailable trait ranks
+    still rejected click, Space and Enter.
+
+    Typecheck and targeted picker tests passed. Local settled-state
+    captures (not motion recordings or regression baselines):
+    [traits](../../.playwright-mcp/5b-traits-desktop.png),
+    [talents](../../.playwright-mcp/5b-talents-desktop.png),
+    [rituals](../../.playwright-mcp/5b-rituals-desktop.png);
+    blocked previews at 320 px:
+    [traits](../../.playwright-mcp/5b-traits-320.png),
+    [talents](../../.playwright-mcp/5b-talents-320.png),
+    [rituals](../../.playwright-mcp/5b-rituals-320.png).
+- **Pre-close-out — Scrollbar rail ends.** Scheduled by the user on
+  2026-12-12 as a gate before close-out. With classic scrollbars, the
+  user's Chrome draws arrow buttons at both ends of the native track, and
+  the ochre rail (DS §controls) runs on past them to the list's edges.
+  The line beyond the arrows looks untidy. Options, in the user's order
+  of preference:
+  1. **Remove the arrow buttons.** Investigate whether a standards-only
+     route exists. DS §controls allows `scrollbar-width`,
+     `scrollbar-color` and `scrollbar-gutter`, not
+     `::-webkit-scrollbar-button` (D12). Confirm browser support rather
+     than assuming native buttons can be hidden.
+  2. **End the rail at the arrows when they exist.** Standard CSS can't
+     detect or measure the buttons, and whether they appear depends on
+     platform, browser and scrollbar mode. Classic buttons are often
+     square to the gutter, so one candidate is a vertical inset of one
+     measured gutter width at each end. Decide how that looks where a
+     classic gutter has no buttons. Overlay scrollbars already omit the
+     rail.
+  3. **Remove the rail entirely**, including its Figma components:
+     the `Atoms/Scrollbar` (`1479:95`) Rail = true variants, the rail
+     example (`1479:108`) and the Row / Rail dialog shell (D12, D29).
+     The rail is also the list | aside divider. Scrollbar Rail = false
+     and the separate-divider shells are currently deprecated, so this
+     option revives one of them or leaves the columns unruled. The Figma
+     removal is a write: do it only when the user asks
+     (**ui-figma-source**).
+
+  **Done when:** the user approves the rail ends in his browser at the
+  classic-scrollbar layouts; DS §controls (and Figma, if option 3)
+  matches; overlay and phone layouts keep their native scrolling.
+- **Close-out.** The pre-close-out gate above is signed off; the
+  parent's step-2c gate below passes; the parent's Progress ticks
+  step 2c; this plan moves to `done/`.
 
 ## Verification
 
@@ -1164,7 +1305,8 @@ The parent's step-2c gate, owned here:
   - [x] 4a — Responsive geometry
   - [x] 4b — Filter and preview controls
   - [x] 4c — Touch and on-screen keyboard
-- [ ] Part 5 — States and motion
+- [x] Part 5 — States and motion
   - [x] 5a — States and focus
-  - [ ] 5b — Motion and reduced motion
+  - [x] 5b — Motion and reduced motion
+- [ ] Pre-close-out — Scrollbar rail ends
 - [ ] Close-out

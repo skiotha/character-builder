@@ -158,7 +158,10 @@ does it once, properly, and hands Chunk I a finished picker.
     sheet region. The legacy `<dialog id="modal">` and empty `modal.mjs`
     are removed.
 13. **No duplicates:** entries already learned are omitted from the list
-    (mirrors Chunk I decision 13).
+    (mirrors Chunk I decision 13). **Scheduled exception, 2026-12-12:**
+    partially owned multi-level talents should remain available for an
+    upgrade in step 5, without adding a duplicate learned entry.
+    Fully owned talents are still omitted.
 14. **Locale:** all picker fetches pin `CATALOG_LOCALE` (Chunk I decision
     9). Stored `traits[]` / `talents[]` entries keep the wire shape
     `docs/data-contracts.md` §1.2 already specifies (`id`, `tier` |
@@ -913,7 +916,7 @@ revisited during planning of their owning steps, not deferred to close-out.
 - **Step 5 — Talents picker (view mode).** `talent-list.mjs` on
   `createCatalogCache(api.getTalents)`; same dialog with `source` filter
   (boon / sin), simpler card (name, description, effects summary if any,
-  level pick `1..levels` with cost / gain), sheet card level-up only.
+  level pick `1..levels` with cost / gain), sheet card level-up (no downgrade).
   No player downgrade, remove or refund controls; exceptional correction
   remains DM / administrator maintenance (decision 9). Reassess freshness
   and failure handling under review follow-ups 2 / 6.
@@ -922,7 +925,32 @@ revisited during planning of their owning steps, not deferred to close-out.
   Either add an entry-level `summary` to boons / sins (the lint's
   140-code-point cap, both locales), or derive it from `effects`.
   Boon PATCH carries `talents` + `experience.unspent`; sin PATCH carries
-  `talents` + `experience.unspent` + `experience.total`. **Done when:**
+  `talents` + `experience.unspent` + `experience.total`.
+  **Integration obligation — picker level-up for owned talents** (raised in the
+  styling plan's 5b review, 2026-12-12). The user asked that, when the
+  character already owns level 1 or 2 of a multi-level talent before the
+  picker opens, a card click selects the next unowned level, and the
+  card-hover disc preview (DS §controls, Talent entries) shows that
+  level. The reusable `TalentEntryView` now accepts `ownedLevel` (default
+  0), separately from the pending `selectedLevel`, and uses the first
+  unowned level for both whole-card hover and click. The label marked
+  `data-card-click` owns that shared target; if no levels remain, neither
+  action has a target. Gallery scenarios `owned-one`, `owned-two` and
+  `owned-all` exercise this with fixed Cartographer inputs, not character
+  state or upgrade pricing.
+
+  Still to implement here: keep partially owned talents listed under the
+  decision-13 exception; feed their actual current level into the view;
+  render owned levels as learned and prevent choosing them; omit fully
+  owned talents. Apply upgrades to the existing learned entry rather than
+  appending a duplicate, with the correct XP delta / sin grant and the
+  chosen freshness policy. Settle how the incremental price is displayed
+  alongside the absolute target level. Preserve sheet-card level-up and
+  reconcile the Figma `Organisms/Talent card` "Level up" presentation.
+  Browser acceptance includes ownership 0 → level I, 1 → II and 2 → III,
+  both for hover and card clicks, with native individual-level controls
+  and the no-downgrade guard intact.
+  **Done when:**
   in-browser: add a boon level 1 → −5; level up → −5; add a sin level 2 →
   `+10` on both `total` and `unspent`; player downgrade / removal is
   unavailable for both sources; overspend → 422 surfaced.
