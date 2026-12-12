@@ -367,8 +367,7 @@
           min-block-size: 3rem;
           min-inline-size: 8rem;
           padding-inline: var(--sm-pad);
-          border-width: 2px;
-          border-radius: 0.25rem;
+          border: 0;
         }
 
         button[value="cancel"] {
@@ -417,6 +416,93 @@
 
   @layer controls {
     @scope (dialog.catalog-dialog) {
+      .text-button {
+        > span {
+          position: relative;
+          display: inline-block;
+          line-height: normal;
+          rotate: var(--tilt-caption);
+        }
+
+        &:disabled {
+          color: var(--text-disabled);
+          opacity: 1;
+        }
+
+        &:focus-visible {
+          outline: none;
+
+          > span::after {
+            content: "";
+            position: absolute;
+            inset-inline: -0.5rem;
+            inset-block-start: 100%;
+            block-size: 0.75rem;
+            background: var(--state-focus);
+            mask: url("/assets/strokes/focus-underline-1.svg") center / 100%
+              100% no-repeat;
+            pointer-events: none;
+          }
+        }
+
+        &.primary {
+          --button-stroke: url("/assets/strokes/button-border.svg");
+
+          &::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: var(--border-default);
+            mask: var(--button-stroke) center / 100% 100% no-repeat;
+            rotate: var(--tilt-border);
+            pointer-events: none;
+          }
+
+          &:disabled {
+            --button-stroke: url("/assets/strokes/button-border-broken.svg");
+
+            &::after {
+              background: var(--border-disabled);
+            }
+          }
+        }
+
+        @media (hover: hover) {
+          &:enabled:hover:not(:focus-visible) {
+            > span {
+              rotate: calc(var(--tilt-caption) - 2deg);
+            }
+
+            &.primary::after {
+              rotate: calc(var(--tilt-border) + 1.5deg);
+            }
+          }
+        }
+      }
+
+      :scope > header button[value="close"] {
+        > svg {
+          display: block;
+          inline-size: 1.5rem;
+          block-size: 1.5rem;
+          margin: auto;
+        }
+
+        &:focus-visible {
+          outline: none;
+
+          > svg {
+            scale: 1.25;
+          }
+        }
+
+        @media (hover: hover) {
+          &:hover:not(:focus-visible) > svg {
+            rotate: 12deg;
+          }
+        }
+      }
+
       :scope > .catalog-announcement {
         position: absolute;
         inline-size: 1px;
@@ -473,33 +559,6 @@
           padding-inline: var(--block-inner-pad);
           border: 0;
           color: var(--text-default);
-
-          > span {
-            position: relative;
-            display: inline-block;
-          }
-
-          &:focus-visible {
-            outline: none;
-
-            > span::after {
-              content: "";
-              position: absolute;
-              inset-inline: -0.5rem;
-              inset-block-start: 100%;
-              block-size: 0.75rem;
-              background: var(--state-focus);
-              mask: url("/assets/strokes/focus-underline-1.svg") center / 100%
-                100% no-repeat;
-              pointer-events: none;
-            }
-          }
-
-          @media (hover: hover) {
-            &:hover:not(:focus-visible) > span {
-              rotate: 4deg;
-            }
-          }
         }
       }
 
@@ -562,6 +621,10 @@
           display: none;
         }
 
+        &[aria-expanded="true"] > svg {
+          rotate: 8deg;
+        }
+
         &:focus-visible {
           outline: none;
 
@@ -571,8 +634,8 @@
         }
 
         @media (hover: hover) {
-          &:hover > svg {
-            rotate: 12deg;
+          &[aria-expanded="false"]:hover:not(:focus-visible) > svg {
+            rotate: -12deg;
           }
         }
       }
@@ -613,7 +676,7 @@
         }
 
         @media (hover: hover) {
-          &:enabled:hover > svg {
+          &:enabled:hover:not(:focus-visible) > svg {
             translate: 0.125rem -50%;
           }
         }
@@ -764,7 +827,7 @@
           }
 
           @media (hover: hover) {
-            &:enabled:hover svg {
+            &:enabled:hover:not(:focus-visible) svg {
               rotate: 12deg;
             }
           }
@@ -961,6 +1024,12 @@
 
             > svg {
               scale: 1.25;
+            }
+          }
+
+          @media (hover: hover) {
+            &:hover:not(:focus-visible) > svg {
+              rotate: 12deg;
             }
           }
         }
@@ -1275,6 +1344,12 @@
           &:focus-visible {
             outline: none;
           }
+
+          @media (hover: hover) {
+            &:hover:not(:focus-visible) {
+              text-decoration-style: solid;
+            }
+          }
         }
 
         [data-part="conditions"] {
@@ -1374,6 +1449,12 @@
       .ritual-entry {
         --entry-name: var(--text-kind-b);
         overflow-wrap: anywhere;
+
+        @media (hover: hover) {
+          &:hover:not(:has(:focus-visible)) > h3 button {
+            translate: 0.125rem;
+          }
+        }
       }
 
       .talent-entry {

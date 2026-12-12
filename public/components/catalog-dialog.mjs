@@ -714,7 +714,11 @@ function buildSkeleton(title, header, commitLabel) {
     <header>
       <h2 id="${TITLE_ID}"></h2>
       <form method="dialog">
-        <button value="close" aria-label="Close">✕</button>
+        <button value="close" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <use href="/assets/icons/close-dialog.svg"></use>
+          </svg>
+        </button>
       </form>
     </header>
     <section aria-label="Catalog entries"></section>
@@ -748,8 +752,8 @@ function buildSkeleton(title, header, commitLabel) {
         <div class="preview-content" id="${PREVIEW_ID}"></div>
       </section>
       <menu aria-label="Compare">
-        <li><button type="button" disabled>Remember</button></li>
-        <li><button type="button" disabled>Recall</button></li>
+        <li><button id="catalog-remember" type="button" disabled>Remember</button></li>
+        <li><button id="catalog-recall" type="button" disabled>Recall</button></li>
       </menu>
     </aside>
     <footer>
@@ -765,8 +769,8 @@ function buildSkeleton(title, header, commitLabel) {
             </svg>
           </button>
         </div>
-        <button value="cancel">Cancel</button>
-        <button type="button" class="primary" disabled></button>
+        <button id="catalog-cancel" value="cancel">Cancel</button>
+        <button id="catalog-commit" type="button" class="primary" disabled></button>
       </form>
     </footer>
   `;
@@ -779,8 +783,38 @@ function buildSkeleton(title, header, commitLabel) {
     dialog.querySelector(":scope > footer button.primary")
   );
   commit.textContent = commitLabel;
+  for (const button of dialog.querySelectorAll(
+    ":scope > aside > menu button, :scope > footer button:not(.preview-toggle)",
+  )) {
+    decorateTextButton(button);
+  }
 
   return dialog;
+}
+
+/**
+ * Keep hand-made angles stable across rebuilds (DS §motion).
+ * @param {string} id
+ * @returns {string}
+ */
+function tiltFor(id) {
+  let seed = 0;
+  for (const char of id) seed = (seed * 31 + char.charCodeAt(0)) >>> 0;
+  return `${seed % 7 - 3}deg`;
+}
+
+/**
+ * Separate the caption's focus / tilt from the border and native hit area.
+ * @param {HTMLButtonElement} button - An identified button containing plain text
+ * @returns {void}
+ */
+function decorateTextButton(button) {
+  const caption = document.createElement("span");
+  caption.textContent = button.textContent;
+  button.replaceChildren(caption);
+  button.classList.add("text-button");
+  button.style.setProperty("--tilt-caption", tiltFor(button.id));
+  button.style.setProperty("--tilt-border", tiltFor(`${button.id}-border`));
 }
 
 /**
@@ -807,9 +841,7 @@ function buildFilters(groups, onToggle) {
       input.addEventListener("change", () => onToggle(g, o, input.checked));
       caption.textContent = option.label;
 
-      let seed = 0;
-      for (const char of input.id) seed = (seed * 31 + char.charCodeAt(0)) >>> 0;
-      label.style.setProperty("--chip-tilt", `${seed % 7 - 3}deg`);
+      label.style.setProperty("--chip-tilt", tiltFor(input.id));
       label.append(input, caption);
       fieldset.append(label);
     });
@@ -890,10 +922,10 @@ function buildMessage(state, text, action) {
 
   if (action) {
     const button = document.createElement("button");
-    const caption = document.createElement("span");
+    button.id = `catalog-${state}-action`;
     button.type = "button";
-    caption.textContent = action.label;
-    button.append(caption);
+    button.textContent = action.label;
+    decorateTextButton(button);
     button.addEventListener("click", action.run);
     wrapper.append(button);
   }

@@ -196,6 +196,9 @@ mark, text) always carries it too.
   label and value in grey; text fields have no separate disabled state.
 - **Disabled** controls are natively `disabled` (skipped by Tab, no hover
   motion) and drawn in Grey-dim.
+  Primary actions use the broken border drawing, not a faded enabled
+  border. Caption and border keep their independent per-button tilts;
+  neither responds to hover while disabled.
   **Unavailable picker ranks** are the exception: `aria-disabled` keeps
   them in the tab order so their adjacent reason (`aria-describedby`)
   can be read. Click, Enter and Space cannot select them; their bodies
@@ -212,6 +215,8 @@ mark, text) always carries it too.
   from the trigger. Escape dismisses the hint without dismissing the
   picker or moving focus. Tapping the trigger again closes the hint;
   interacting with a hint never selects its rank or entry.
+  Action-name hints have a dotted underline that becomes solid on hover;
+  keyboard focus adds the separate hand-drawn focus underline.
   **Long content that a choice depends on** goes behind a native
   `<details>` toggle that opens in place, never into a hover tooltip.
 
@@ -274,6 +279,8 @@ mark, text) always carries it too.
   The name is amethyst and a yellow bar identifies the selected entry.
   The body carries the description and Traditions metadata, including a
   caller-supplied outside-traditions mark; there is no Attributes row.
+  Whole-entry hover nudges the name `0.125rem` to the right;
+  keyboard focus holds it still and adds the focus underline.
   Availability remains caller-owned: excluded entries are absent, while
   a capacity block leaves entries selectable and disables the footer's
   "Learn" action with its reason. Counts and the "free" summary are display
@@ -336,6 +343,9 @@ mark, text) always carries it too.
   chip groups start collapsed behind the filter button. Its accessible
   name includes the number of checked chips; the decorative count badge
   appears only when the row is collapsed and the count is nonzero.
+  The expanded filter glyph holds an 8-degree tilt; collapsed hover
+  tilts it -12 degrees. Keyboard focus grows it by 1.25 without adding
+  the hover tilt.
   The disclosure choice, checked chips and search query survive resizing.
   Wider layouts show the same checkboxes without a toggle. Catalogs with
   no filter groups have no filter button; search uses the freed space.

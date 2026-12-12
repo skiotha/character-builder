@@ -9,7 +9,9 @@ Parts 3c and 3d complete (2026-12-01). Part 3 is signed off.
 Part 4a complete and signed off (2026-12-03), including the scrollbar
 rail follow-up. Part 4b complete and signed off (2026-12-03);
 Part 4c complete and signed off (2026-12-08), including the user's
-native on-screen-keyboard check. Part 4 is complete; 5a is next.
+native on-screen-keyboard check. Part 4 is complete.
+Part 5a is complete and signed off (2026-12-12). Part 5b is next;
+its search-refocus approach is approved.
 Open items S and F are resolved.
 **Owner:** user (design authority, reviews every part in the browser,
 commits) + agent (CSS, the behaviour the design adds, browser checks)
@@ -161,7 +163,8 @@ Moved from the parent's step 2c:
 - **Long Traditions value** in the 192 px preview (design D34): follow
   Figma and truncate the value only; keep the mark visible and operable.
 - **Search focus across refocus** (exploration, raised by the user
-  2026-11-23); settle in 5b. Keep the refocus behaviour, but let the
+  2026-11-23). **Option 2 approved 2026-12-12; implementation stays in
+  5b.** Keep the refocus behaviour, but let the
   focused search look persist through quick actions. Every control that
   hands focus back to search does so on `click`: the ✕ clear, mouse chip
   clicks, Clear filters and Retry. Between `mousedown` and `click` the
@@ -192,8 +195,10 @@ Moved from the parent's step 2c:
     on focus and cleared on `focusout` only when focus leaves the aside.
     This is the most flexible option, but it adds state to keep in sync.
     Use it only if options 1–2 fall short.
-  - **Agent's lean:** use option 2 as the fix. Add a short collapse
-    delay (option 1) only if real focus moves still feel abrupt.
+  - **Decision:** preserve focus for mouse quick actions (option 2),
+    without a collapse delay or sticky engaged state. Touch and keyboard
+    keep native focus behaviour. Verify the pressed-wobble interaction
+    when implementing 5b.
 - **Browser results back into Figma.** When a browser round changes the
   look, the agent proposes the matching Figma change; it writes only
   when the user asks (**ui-figma-source**).
@@ -248,6 +253,10 @@ Moved from the parent's step 2c:
 
 ## Decisions log
 
+- **2026-12-12 — Search-refocus approach approved for 5b.** Keep focus
+  from leaving during mouse quick actions (open item above, option 2).
+  No delayed-collapse fallback is planned. This decision does not expand
+  5a's states-and-focus scope to motion or refocus behaviour.
 - **2026-11-17 — Skeleton boundary approved.** Reusable presentation
   code, not disposable demo markup; fixtures exercise its states.
   Real formatting, eligibility, pricing and saving stay with the
@@ -1044,14 +1053,68 @@ substeps. Substeps run in the listed order.
   `prefers-reduced-motion` (DS §motion, DS §focus). **Done when:** a
   keyboard-only run reaches and shows every control; reduced motion
   turns the animation off.
+  > ⏳ **Partial — 5a complete and signed off 2026-12-12.**
+  > Deferred parts: transitions, search-refocus handling, counter motion,
+  > chip wipes and pressed wobble in **5b**; the final cross-plan gate
+  > in **Close-out**.
   - **5a — States and focus.** Complete hover, focus-visible, selected
     and disabled presentation across the dialog, cards and popovers.
     **Done when:** the keyboard-only pass reaches every available
     control with visible focus and all relevant states match the design.
+    > ✅ **Completed 2026-12-12.**
+    > Divergences from the text above: none. The existing placeholder
+    > SVGs remain in use per DS §assets; transitions and search-refocus
+    > handling were not added in this substep.
+
+    **User sign-off — 2026-12-12.** The user confirmed that every expected
+    state change occurs and accepted 5a as the foundation for motion.
+    Most state changes are intentionally instant until 5b; a few earlier
+    hover transitions and the loader animation already exist. Final artwork
+    assessment waits for the hand-drawn SVG replacements under DS §assets,
+    not for additional 5a work.
+
+    Figma's Button / Icon button variants and approved header / footer
+    were read against DS §focus and DS §motion. The remaining shell gaps
+    are filled: text actions share caption underlines and independent,
+    id-stable caption / border tilts; the primary uses the whole / broken
+    drawing and Grey-dim disabled ink rather than faded yellow. Close uses
+    the existing dialog SVG with hover rotation and keyboard-focus growth.
+    Disabled controls remain native and do not react to hover.
+
+    Keyboard focus takes precedence over icon hover. Expanded filters
+    hold their approved 8-degree pose instead of losing it when the mouse
+    leaves. Action-name hints switch their dotted line to solid on hover;
+    ritual entry names gain a small hover nudge. These browser-only hover
+    details are recorded in DS §focus / DS §controls. Figma was not edited.
+    Selection bars, included ranks / levels, blocked reasons and the
+    existing tooltip / preview dismissal contracts are unchanged.
+
+    Chrome Canary verification covered a full keyboard cycle in all three
+    catalogs, including action hints and unavailable ranks; search clear;
+    radio arrow navigation and focus after card rebuild; Retry and Clear
+    filters; caption clicks / Enter to commit, Cancel and Close; disabled
+    Tab skipping; compact filters and chip state; preview and nested-hint
+    Escape handling with focus restoration. Static focus survives reduced
+    motion. Touch-emulated opening, preview taps and caption commit still
+    work; no new native on-screen-keyboard claim is made.
+
+    Geometry checks used viewport → dialog sizes of 1264 × 864 → 1200 ×
+    800, 864 × 864 → 800 × 800, 764 × 864 → 700 × 800, 360 × 740 → 360 ×
+    740, 320 × 568 → 320 × 568, and 844 × 390 → approximately 844 × 390.
+    All three catalogs kept the footer visible without horizontal overflow,
+    including blocked choices. Typecheck, targeted picker / SVG tests and
+    SVG normalization passed. The full-suite close-out gate is not claimed.
+
+    Local review captures (not regression baselines):
+    [traits](../../.playwright-mcp/5a-traits-desktop.png),
+    [talents](../../.playwright-mcp/5a-talents-desktop.png),
+    [rituals](../../.playwright-mcp/5a-rituals-desktop.png),
+    [phone preview](../../.playwright-mcp/5a-traits-phone.png),
+    [blocked at 320 px](../../.playwright-mcp/5a-traits-blocked-320.png).
   - **5b — Motion and reduced motion.** Add open / close transitions and
     counter motion using the settled markup; finish search focus / clear
-    state transitions (settling open item "Search focus across
-    refocus"), the chip check / uncheck wipe and pressed wobble.
+    state transitions (implementing the approved option 2 for "Search
+    focus across refocus"), the chip check / uncheck wipe and pressed wobble.
     **Done when:** transitions behave correctly during interaction and
     reduced motion makes them instant without changing selection,
     dismissal or focus behaviour.
@@ -1102,6 +1165,6 @@ The parent's step-2c gate, owned here:
   - [x] 4b — Filter and preview controls
   - [x] 4c — Touch and on-screen keyboard
 - [ ] Part 5 — States and motion
-  - [ ] 5a — States and focus
+  - [x] 5a — States and focus
   - [ ] 5b — Motion and reduced motion
 - [ ] Close-out
