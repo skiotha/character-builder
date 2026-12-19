@@ -67,7 +67,11 @@ introduces.** Higher tiers extend lower ones additively.
   whatever it should reduce to and add a separate effect at adept that
   removes/overrides the relevant target. The engine has no "supersedes"
   primitive — use `addFlat: -X` to undo a numeric bonus, or
-  `modifier.type: "remove"` to strike a quality/flag.
+  `modifier.type: "remove"` to strike a quality/flag. No catalog entry
+  cancels across tiers today; a case that would is more often re-tiered as
+  Tier C narrative (ADR-014). The one built-in replacement is an action: a
+  higher-tier `specialAttacks` / `reactions` entry with the same `id`
+  supersedes the lower-tier one. The engine side is ES §tier-stacking.
 
 ### 0.4 Effect-tier markers (`"tier": "A"|"B"|"C"`)
 

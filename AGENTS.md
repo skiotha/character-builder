@@ -191,7 +191,7 @@ The project-agnostic rules — stable-vs-ephemeral cite discipline, the `TODO(<s
 - `src/models/index.mts` is **the** entry point for character mutations and reads
 - Handlers, middleware, and `app.mts` import from `#models` only — never `#models/storage`
 - Carve-outs: `src/lib/backup.mts` (snapshot tooling) and code inside `src/models/` itself
-- Cross-cutting mutation invariants (recalc derived, SSE broadcast, write lock) live in the domain layer, not in handlers
+- Cross-cutting mutation invariants (recalc derived, SSE broadcast) live in the domain layer, not in handlers. The per-character write lock lives in storage and serializes only the final read-merge-write; the PATCH handler's earlier read and validation sit outside it, and nothing prevents lost updates (NB-60, NB-61)
 - Transport-adjacent dependencies (`#sse`, `#rules`) are wired in via `createCharacterService({ recalc, broadcast, broadcastDeleted })` at app startup
 
 ## File Naming

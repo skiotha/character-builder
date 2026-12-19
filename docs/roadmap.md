@@ -638,6 +638,12 @@ Discord bot.
 - [ ] Client error handling: show user-facing errors for failed API calls
 - [ ] Client offline resilience: detect disconnection, show status
 - [ ] SSE reconnection improvements: `Last-Event-ID` support, event IDs
+      (see NB-64: explicit reconnect, refetch on open, "live updates off"
+      state)
+- [ ] Concurrency and freshness hardening for character writes: choose a
+      lost-update policy (NB-60, NB-61, NB-62, NB-63), serialize client
+      PATCHes (NB-65), live card refresh in an open picker dialog (NB-67)
+      with the list-containment check it needs (NB-66)
 - [ ] Character export/import UI: "Export for Addon" button, "Update from
       Addon" text area
 - [ ] Startup index verification: compare `index.json` against actual files

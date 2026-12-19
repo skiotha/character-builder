@@ -54,8 +54,8 @@ The domain layer in `src/models/` is **the** entry point for character mutations
 | Layer                 | Owns                                                                   | Does **not** own                              |
 | --------------------- | ---------------------------------------------------------------------- | --------------------------------------------- |
 | **Handlers** (`src/routes/`) | Request parsing, status codes, response shape, response sanitization, error→HTTP mapping | Persistence, derived recalc, broadcast        |
-| **Domain layer** (`src/models/index.mts`) | Mutation invariants: merge, stamp, recalc derived, broadcast, write lock | HTTP concerns, file paths, index maintenance  |
-| **Storage** (`src/models/storage.mts`)    | File I/O, in-memory index, write serialization primitive               | Domain semantics, transport awareness         |
+| **Domain layer** (`src/models/index.mts`) | Mutation invariants: merge, stamp, recalc derived, broadcast | HTTP concerns, file paths, index maintenance  |
+| **Storage** (`src/models/storage.mts`)    | File I/O, in-memory index, per-character write lock (final read-merge-write only; Concrete change 3) | Domain semantics, transport awareness         |
 
 ### Convention
 
@@ -79,7 +79,7 @@ The domain layer in `src/models/` is **the** entry point for character mutations
 
 ### Non-goals
 
-- **Optimistic concurrency / lost-update prevention** is intentionally out of scope. It requires client-facing surface (new 409 status, new request header or body field, client retry logic). Implementation is tracked separately. The write lock prevents file corruption; preventing lost updates is a separate UX problem.
+- **Optimistic concurrency / lost-update prevention** is intentionally out of scope. It requires client-facing surface (new 409 status, new request header or body field, client retry logic). Implementation is tracked separately as NB-60 (same-field conflicts) and NB-61 (a suspected cross-field clobber by the handler's unlocked read). The write lock prevents file corruption; preventing lost updates is a separate UX problem.
 - **Renaming `src/models/`.** The folder is the domain layer in practice; renaming would churn every import site. The name stays. ADR text uses "domain layer" or "domain functions in `src/models/`" to describe the concept.
 - **Introducing classes, DI containers, or `CharacterService`-style OOP ceremony.** Plain module-as-namespace is sufficient at this scale. The factory in point 4 above is a single function that returns an object of bound functions.
 

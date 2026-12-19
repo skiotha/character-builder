@@ -214,9 +214,13 @@ describe("getFieldPathsByProperty", () => {
       paths.includes("combat.carried"),
       "combat.carried has validateCombatCarried",
     );
-    // Exactly the 3 schema fields with validate functions: the attributes
-    // budget, the health range, and the combat carried tuple.
-    assert.equal(paths.length, 3);
+    assert.ok(
+      paths.includes("experience"),
+      "experience has rpgValidators.experienceCeilingValid",
+    );
+    // Exactly the 4 schema fields with validate functions: the attributes
+    // budget, the health range, the combat carried tuple and the XP ceiling.
+    assert.equal(paths.length, 4);
   });
 });
 

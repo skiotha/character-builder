@@ -13,7 +13,7 @@ which file or severity a bug currently sits under. A bug keeps its id when it
 moves between trackers, is re-triaged, or is archived, so an `NB-<n>` written in
 a code comment resolves for good.
 
-**Next unused id:** `NB-60` — recorded here and advanced as bugs are filed.
+**Next unused id:** `NB-70` — recorded here and advanced as bugs are filed.
 
 A code citation is a bare `NB-<n>` (no filename, no `#`). The
 `test/bug-anchors.test.mts` lint checks that every cited id resolves to exactly
@@ -55,6 +55,14 @@ A bug is **closed** in the same commit that fixes it: its status line is marked
 resolved, and the whole entry moves to the archive, keeping its id and gaining a
 `Domain:` tag. Archiving rather than deleting is deliberate — code comments go on
 citing closed bugs to explain why the surrounding code looks the way it does.
+
+A bug that is **suspected but not reproduced** (found by reading code, by a
+one-off measurement, or by reasoning about a platform contract) is filed like any
+other, with the status `🔍 Suspected` and a **Confirm / deny by:** line naming the
+test or experiment that would settle it. Confirming it turns the status into
+`⚠️ Open`; denying it archives the entry with `✅ Denied` and the evidence, so the
+question is never re-asked. Status markers used in the trackers: `🔍 Suspected`,
+`⚠️ Open`, `⏸️ Deferred`, `✅ Resolved` / `✅ Denied`.
 
 ## A note on history
 

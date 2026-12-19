@@ -306,7 +306,9 @@ export function validateRPGRules(
   // The primary-attribute budget rule (sum exactly 80, ES §primaries)
   // lives on the `attributes` schema field as
   // `rpgValidators.attributePointsValid` and fires through the
-  // cross-field pass — at creation and on the merged-update pass.
+  // cross-field pass — at creation and on the merged-update pass. The XP
+  // ceiling (ES §xp-ledger) is homed the same way, on `experience`, so a
+  // character that already breaks it can still edit unrelated fields.
 
   return errors;
 }

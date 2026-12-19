@@ -16,6 +16,26 @@
 - **Fix when scoped:** align with the Chunk-D shape (`combat: { carried }`, seed `equipment.weapons[0]` with `natural_weapon` from the catalog, `schemaVersion: 2`); ideally derive it from the server's default or schema so the two cannot drift again. Already described under the Chunk-D weapon-slots follow-up in `docs/roadmap.md`; this entry gives it a citable id.
 - **Status:** ⚠️ Open — noticed 2026-11-19 during a read-only project review.
 
+### NB-64. The SSE client may stay dead after a fatal stream error, and never catches up after a drop
+- **Where:** `public/sse/characterStream.mjs` — `eventSource.onerror`, `MAX_RECONNECT_ATTEMPTS`; no `Last-Event-ID` support (roadmap Phase 8 "SSE reconnection improvements").
+- **Impact (suspected):** the retry branch counts errors only while `readyState === EventSource.CLOSED`, the state in which the browser does **not** retry, and nothing in the module calls `connectCharacterStream` again. A fatal response (non-200, or not `text/event-stream`) would therefore leave the sheet without live updates and without any signal (the `showToast` call is commented out and so is the heartbeat). Drops that leave the state at CONNECTING are retried by the browser, but events missed in the gap are not replayed, so the sheet stays stale until the next update. This matters for the catalog picker: the live balance in an open dialog (picker plan S3-1) rides on SSE, and the save-time re-check is the only backstop.
+- **Confirm / deny by:** Playwright against a dev server with the stream route intercepted to answer 503 once and then pass through — does a second request ever happen, and does the sheet recover? A drop-and-resume case: abort the stream, PATCH from a second browser context, let it resume — does the missed update appear without a reload?
+- **Fix if confirmed:** reconnect explicitly with backoff when the stream closes, refetch the character on every (re)open to close the gap (cheaper than `Last-Event-ID`), and show a "live updates off" state.
+- **Status:** 🔍 Suspected — from reading 2026-12-19 plus EventSource semantics; not reproduced.
+
+### NB-65. Sheet components PATCH independently, with no per-sheet serialization
+- **Where:** `public/components/equipment-list.mjs` `#patch`, `weapon-slots.mjs`, `armor-slot.mjs`, `portrait.mjs`, `public/behaviors/editable.mjs` — each calls `api.patchCharacter` directly with values computed from the component's character, which changes only when the response (or the SSE echo) lands.
+- **Impact (suspected):** two actions fired before the first response is applied compute from the same pre-image; with absolute `set` writes the second PATCH overwrites the first (e.g. two quick weapon removals restoring the first removed one). The picker's XP spends (picker plan steps 4–5) would inherit this unless a queue exists.
+- **Confirm / deny by:** Playwright with `page.route` delaying PATCH responses by about a second; trigger two edits on the same array field in quick succession and compare the persisted state with the intent. Repeat for sheet picker actions in step 4.
+- **Fix if confirmed:** one per-character PATCH queue in `api.mjs` (or controls disabled while a write is in flight), each task reading current state at send time.
+- **Status:** 🔍 Suspected — from reading 2026-12-19; not reproduced.
+
+### NB-68. The creation form reports server validation failures as one generic line at the end of the form
+- **Where:** `public/views/creation-view.mjs` (`handleFormSubmit` catch block, `showErrorMessage`) and `public/api.mjs` `createCharacter`, which attaches `body.details` to the thrown error while the view prints only `error.message`.
+- **Impact:** Any server-side rejection at creation — the primary-attribute budget, an unknown field, the XP ceiling (`unspent ≤ total`, ES §xp-ledger) — renders as `Error: Character validation failed`, appended after the last field (about 1 700 px down the page in the test browser, below the fold), without naming the field or the reason; the reasons reach only the console. The form exposes an editable `experience.unspent` input (the hidden `experience.total` stays 50), so a player reaches the XP rejection by ordinary typing. Reproduced 2026-12-19: unspent 60 with total 50 → `POST /api/v1/characters` 400 with `details[0].error` `Unspent XP (60) cannot exceed total XP (50)`; the page showed only the generic line.
+- **Fix when scoped:** show each `details[].error` next to its control (or in an alert region at the top of the form) and scroll / focus to it. Picker creation mode (picker plan step 6) rewrites the creation view's XP handling and adds more server rejections, so it is the natural moment; step 6 also decides whether the `Unspent XP` input stays editable at creation (see NB-63).
+- **Status:** ⚠️ Open — reproduced 2026-12-19 during the step-3a browser check.
+
 ## LOW — Fix opportunistically
 
 ### NB-52. Router drops a hash change that arrives while a view is still loading
@@ -47,3 +67,17 @@
 - **Impact:** Dead code that suggests client-side text sanitization exists when it does not. The filename typo ("sanitatization") also hides it from searches for "sanitization".
 - **Fix when scoped:** delete it, or rename it to `sanitization.mjs` and give it a real job if a client-side hook is still wanted. Server-side validation stays authoritative either way.
 - **Status:** ⚠️ Open — noticed 2026-11-19 during a read-only project review.
+
+### NB-66. Picker list re-render cost scales with the whole list
+- **Where:** `public/components/catalog-dialog.mjs` `rerender` / `select` (two cards per selection click); the list items carry no containment (`content-visibility: visible`, `contain: none`).
+- **Impact (suspected):** measured 2026-12-19 in the dev gallery on 125 synthetic cards (the five fixtures ×25, Chromium at 1536 × 674, forced style + layout after the swap): re-rendering 1 card took about 90–140 ms, 2 cards about 100–120 ms, all 125 about 350–650 ms, because layout covers the whole list. With `content-visibility: auto; contain-intrinsic-size: auto 520px` injected: 1 card about 10 ms, 125 cards about 40–65 ms. At the real catalog size a selection click may feel sluggish, and a full live refresh (NB-67) would be costly without the change.
+- **Confirm / deny by:** repeat with the real catalog and real card views during picker plan step 4. If confirmed, apply the containment in the dialog CSS and browser-check find-in-page, scroll anchoring, focus / tab order into skipped cards and the `entryPaint` colour transitions.
+- **Status:** 🔍 Suspected — synthetic measurement only.
+
+## DEFERRED — Track for later, not currently scoped
+
+### NB-67. An open picker dialog refreshes only its counter, footer and commit state
+- **Where:** `public/components/catalog-dialog.mjs` — the rendered data is frozen at open (S2-5); `select` re-renders the previous and new card only.
+- **Impact:** under the picker plan's step-3 policy (S3-1, option B) the counter, projection, footer status and commit button follow the live balance, but each rank's "N short" mark, entry ownership and the `exclude` list stay as captured at open. A held selection is guarded by `canCommit`; other cards may look affordable or not against an outdated balance until the dialog is reopened.
+- **Fix when scoped:** option C of the picker plan's review follow-up 2 — a refresh that re-renders cards from current state, with live `exclude` / `ownedLevel`, selection invalidation when its entry is learned elsewhere and subscription cleanup. Do the NB-66 containment check first.
+- **Status:** ⏸️ Deferred — scheduled as part of the "full recommended path" once the user says ready.

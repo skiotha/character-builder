@@ -74,8 +74,9 @@ when the designer changes the loop.*
 - **Experience.** Characters earn XP in play (`experience.total` lifetime,
   `experience.unspent` spendable). Traits are bought by tier
   (novice < adept < master cost), talents by level (1–3), rituals at
-  integer levels. Pricing and spending happen at the table; the engine only
-  stores the numbers (§ Out of engine).
+  integer levels. Pricing is the table's call (the character builder's
+  pickers price spends client-side); the engine only stores the numbers and
+  guards `0 ≤ unspent ≤ total` (ES §xp-ledger).
 
 ---
 
@@ -236,12 +237,18 @@ when the designer changes the loop.*
 ### ES §tier-stacking — trait tiers stack additively
 
 - **Rule.** A trait at `master` grants everything `novice` and `adept`
-  grant, plus its own additions. Higher tiers never cancel lower-tier
-  grants.
+  grant, plus its own additions. Nothing is replaced implicitly: a higher
+  tier that withdraws a lower-tier grant has to say so itself.
 - **Engine.** Registry lookups flatten all tiers up to the requested one;
-  each tier is authored with only what it adds. There is **no effect
-  cancellation across tiers** — the pipeline is purely additive
-  (cancellation cases are re-tiered as narrative).
+  each tier is authored with only what it adds. There is **no
+  cancellation or supersede primitive across tiers** — the flattened
+  effects are one additive collection, so a higher tier undoes a
+  lower-tier grant only by authoring a compensating effect: a negative
+  `addFlat` for a number, `remove` for a set member
+  ([reference-authoring.md](reference-authoring.md) §0.3). No catalog
+  entry cancels across tiers today. Actions are the exception: a
+  higher-tier action with the same `id` replaces the lower-tier one (ES
+  §actions-declarative).
 - **Where.** `lookupTrait` in `src/rules/registry.mts` (ADR-014).
 
 ### ES §tier-abc — the mechanization boundary
@@ -399,6 +406,41 @@ when the designer changes the loop.*
 
 ---
 
+## Experience
+
+### ES §xp-ledger — the XP ledger and its ceiling
+
+- **Rule.** A new character starts with 50 XP (spent on its first traits and
+  talents). A trait costs 10 / +20 / +30 per tier, so 10 / 30 / 60
+  cumulative for novice / adept / master; a boon costs 5 per level; a sin
+  grants 5 per level to both `total` and `unspent`; a DM XP grant raises
+  both. For a character built under the picker,
+  `total − unspent = Σ trait cumulative costs + Σ boon level costs`.
+  Dropping or lowering a trait refunds the dropped tiers, at any time;
+  talents never refund. The vault has no respec rule, so the refund is a
+  house convenience, not rules-as-written. A free (DM-granted) trait is
+  added together with a `total` raise equal to its price, which makes it an
+  ordinary refundable trait.
+- **Engine.** The ledger is a convention: the engine never prices a
+  purchase, reconstructs the sum or checks it as a whole (`total` stays
+  owner-settable, ADR-003). It enforces two bounds: `unspent ≥ 0` on every
+  write, and `unspent ≤ total` at creation and on any PATCH touching
+  `experience.*` — a refund can never recover more than was ever spent.
+  A character that already breaks the ceiling can still edit unrelated
+  fields; its next `experience` write must restore it (raise `total` with
+  `unspent`).
+- **Where.** Ceiling: `rpgValidators.experienceCeilingValid` on the
+  `experience` field in `src/models/character.mts`, fired through the
+  cross-field pass (`validateCharacterCreation` and the merged-update pass
+  in `validateCharacterUpdate`, `src/models/validation.mts`);
+  non-negativity: `validateRPGRules` in `src/models/schema-utils.mts`.
+  Client pricing, the refund cap and the creation draft:
+  `public/utils/xp.mjs` (`traitDelta`, `talentDelta`, `clampRefund`,
+  `applyDelta`, `draftExperience`). Not enforced server-side: pricing and
+  the ledger sum (NB-63).
+
+---
+
 ## Out of engine
 
 ### ES §out-of-engine — deliberate non-goals, with owners
@@ -413,6 +455,6 @@ updates this document first.
 | Character-state conditions ("while raging", "at low health", "while prone") | siblings gate at roll time (Tier C) | ES §tier-abc |
 | Effect lifecycle — `duration` is ignored, expiry never pruned | siblings add/remove `character.effects[]` and re-save | drop site: `src/rules/effects.mts` |
 | Corruption accrual & spell cost (traditions vs. spell school) | siblings compute; engine derives thresholds and tradition membership only | ES §secondaries; ES §traditions |
-| XP pricing & spending | the table; engine guards non-negativity only | `src/models/schema-utils.mts` |
+| XP pricing & spending | the table; the pickers price client-side (`public/utils/xp.mjs`); engine guards `0 ≤ unspent ≤ total` only | ES §xp-ledger; NB-63 |
 | Action economy (free-attack counting) | siblings sum `isFree` grants | ADR-014 §is-free |
 | Trigger & status semantics | siblings | ES §opaque-tokens |

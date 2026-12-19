@@ -1,8 +1,8 @@
 # Plan — Catalog picker dialog: traits & talents (XP, traditions, creation parity)
 
 **Status:** active (2026-09-19) — direction agreed with the user; the
-second-opinion follow-ups and the XP-transition decision gate below remain
-open for step planning. Step-0 metadata decisions recorded 2026-10-23
+second-opinion follow-ups below remain open for step planning (the
+XP-transition decision gate closed 2026-12-19). Step-0 metadata decisions recorded 2026-10-23
 (see "Step-0 metadata decisions"); step 0 done 2026-10-24. Step-1
 decisions recorded 2026-10-24 (see "Step-1 decisions"). Step-2
 decisions recorded 2026-10-24 (see "Step-2 decisions"); step 2a done
@@ -11,7 +11,10 @@ decisions"); step 2b done 2026-10-25. The dialog's visual design ran in
 [`catalog-picker-design-plan.md`](./done/catalog-picker-design-plan.md)
 (2026-10-25 – 2026-11-15); step 2c ran in
 [`catalog-picker-styling-plan.md`](./done/catalog-picker-styling-plan.md)
-(2026-11-15 – 2026-12-19); step 2 done 2026-12-19. Blocks
+(2026-11-15 – 2026-12-19); step 2 done 2026-12-19. Step-2½ decisions
+recorded 2026-12-19 (see "Step-2½ decisions"); step 2½ done 2026-12-19.
+Step-3 decisions recorded 2026-12-19 (see "Step-3 decisions"); step 3 is
+split into 3a / 3b / 3c (S3-6) and is still open. Blocks
 [`phase6-chunkI-plan.md`](./phase6-chunkI-plan.md) step 3, which is now a
 pointer here.
 **Owner:** user (design authority + catalog authoring) + agent
@@ -95,18 +98,22 @@ does it once, properly, and hands Chunk I a finished picker.
 1. **One prerequisite plan, iterated.** Traits and talents share one
    dialog primitive but ship as separate steps; Chunk I step 3 becomes a
    pointer to this plan and flips when it closes.
-2. **XP is client arithmetic, with server non-negativity checks.** The
+2. **XP is client arithmetic, with server non-negativity and ceiling
+  checks.** The
   client computes the
    cost delta from rule constants (`public/utils/xp.mjs`) and sends
    `experience.unspent` (and `experience.total` for sins) **in the same
-   atomic PATCH** as the `traits` / `talents` change. The server's existing
-  `min: 0` on `unspent` rejects negative submitted balances with 422;
-  it does **not** detect stale balances or prove correct charging.
+   atomic PATCH** as the `traits` / `talents` change ("atomic" = one
+   validated batch written once; it is not concurrency protection, NB-60). The server's existing
+  `min: 0` on `unspent` rejects negative submitted balances with 422, and
+  step 3 adds an `unspent ≤ total` ceiling (S2½-2); neither
+  detects stale balances or proves correct charging.
   Client-side pricing remains the ADR-003 trusted-posture choice; the
   concurrency policy is reassessed under review follow-up 2. Sins add
   `+5 × level` to **both** `total` and `unspent`. Refunds are symmetric
   on downgrade / remove for **traits only** (abilities and spells),
-  subject to the existing-character policy locked at step 2½. Talents
+  capped by that ceiling under the policy locked at step 2½
+  (S2½-1 – S2½-4). Talents
   are not refundable (decision 9).
 3. **`traditions[]` becomes engine-derived.** The engine fills it at recalc
    from learned traits that carry an authored `tradition: "<key>"` field;
@@ -188,6 +195,9 @@ sketches remain provisional where a follow-up changes their assumptions.
   Establish one draft balance shared by both pickers; merging two
   component-owned experience objects at submit is not sufficient. Also
   derive draft tradition membership from staged traits for spell filters.
+  _Model settled 2026-12-19 (S3-3): the draft balance is derived from the
+  staged picks, never stored. Wiring it into both pickers stays with
+  step 6._
 2. **High — Stale XP and concurrent writes (steps 3–6, with dialog
   integration in step 2).** Atomic batches and `min: 0` do not protect
   calculations made from an old balance. Reassess local operation
@@ -205,6 +215,21 @@ sketches remain provisional where a follow-up changes their assumptions.
   dialog, including selection invalidation and subscription cleanup.
   Verify the chosen policy with real state changes during integration;
   styling fixtures are not evidence that freshness handling is complete._
+
+  > ⏳ **Partial — open-dialog half settled 2026-12-19** (S3-1, S3-2:
+  > option B, live balance without re-rendering cards). Deferred parts and
+  > where each lands (S3-5, same list there):
+  > - Full live refresh of cards, ownership and `exclude` (option C) —
+  >   NB-67, after the NB-66 containment check; unscheduled until the user
+  >   says ready.
+  > - Per-sheet PATCH serialization — NB-65; confirm or deny first, then
+  >   built before step 4 enables sheet spending if confirmed.
+  > - Cross-client conflict policy (accepted risk vs. relative updates vs.
+  >   an optimistic precondition) — NB-60, NB-61, NB-62, NB-63; the
+  >   interim stance is accepted risk (ADR-003) plus the S2-5 save-time
+  >   re-check.
+  > - SSE resilience (dead stream, no catch-up) — NB-64; the S2-5
+  >   re-check stays the backstop.
 3. **Low — Tradition contract coordination (steps 0 / 1 / 7).** Writable
   ability IDs becoming server-owned tradition keys is a **breaking
   behavior change**, despite retaining `string[]`. Its operational
@@ -227,6 +252,9 @@ sketches remain provisional where a follow-up changes their assumptions.
   _Input recorded 2026-10-24 (S1-2): there is no production data and
   development characters are disposable, so a wipe-and-rebuild baseline
   is available. The policy itself is still locked at step 2½._
+  _Settled 2026-12-19 (S2½-1 – S2½-4): clean-slate baseline, an
+  `unspent ≤ total` ceiling on refunds, the gift-as-XP convention for
+  free traits, and no history reconstruction._
 5. **Medium — Formatter and authoring contract (steps 0 / 3).** None of
   the 375 English rank descriptions checked in the review begins with
   the proposed italic check-attribute markup. Attribute replacement is
@@ -238,6 +266,7 @@ sketches remain provisional where a follow-up changes their assumptions.
   catalog grants and resolved character effects in formatter coverage.
   _Metadata half settled 2026-10-23 (S0-2 / S0-3 below); the formatter
   coverage half stays with step 3._
+  _Formatter rule settled 2026-12-19 (S3-4); its tests stay with step 3._
 6. **Medium — Dialog ownership and failure paths (steps 2 / 4–6).** A
   body-mounted dialog is outside its caller's automatic subtree cleanup.
   Define owner-disconnect / navigation cancellation, settle-once cleanup,
@@ -392,6 +421,11 @@ for the dialog primitive and replace the provisional API sketch.
   _2026-11-17: remains the styling contract. The conflict with design
   D24's live balance-change example is explicitly pending under review
   follow-up 2; approval of frozen styling inputs does not close it._
+  _**Amended 2026-12-19 (S3-1).** The card list, `exclude` and every
+  card's availability marks stay frozen at open, but the counter,
+  projection, footer status and commit verdict re-evaluate from current
+  state while the dialog is open. The save-time re-check described above
+  is unchanged and still mandatory._
 - **S2-6. Focus.** Opening focuses the search box. On close, focus returns
   to the opener if it is still connected, else to a caller-given
   `returnFocus` fallback (hosts `rebuild()` their children, so the opener
@@ -493,6 +527,166 @@ contract gaps the step-2 sketch left open and amend its `filters` /
   `hidden` on list items rather than re-rendering; a "No matches" line
   shows when everything is hidden; the `canCommit` reason sits in a
   footer status line; the chips stay outside the dismiss forms (S2-10).
+
+## Step-2½ decisions (2026-12-19, with the user)
+
+Settled at the step-2½ decision gate, before any XP code exists. They answer
+review follow-up 4 and fix the ledger the step-3 XP model relies on.
+Review result: `data/` held **no characters** on 2026-12-19 (`index.json`
+empty; `characters/`, `backups/` and `uploads/portraits/` empty), so the
+S1-2 wipe had already happened and there is no unpaid trait or uncredited
+sin to reconcile. The current server guards only `unspent ≥ 0` (probed
+2026-12-19: creation and PATCH accept any `total` / `unspent`, and `traits`
+is writable without a charge).
+
+- **S2½-1. Clean-slate baseline.** The XP ledger starts when the first
+  spending step (step 4) ships. No migration, normalization, read-path
+  backfill or grandfather flag. A character that surfaces from before then
+  (another machine's `data/`, a restored backup) is deleted with
+  `scripts/hard-delete.mts` and recreated, or corrected by the DM — never
+  migrated. Characters made by the current build have `traits: []`,
+  `talents: []` and, by form default, `unspent = total = 50`, so they are
+  consistent by construction. **Transition work:** user-owned data gate,
+  **before step 4's first in-browser spend** — every character under
+  `data/` either has empty `traits` / `talents` with `unspent = total`, or
+  has been wiped. The agent never changes character data without explicit
+  approval.
+- **S2½-2. The ledger and its ceiling.** For a character built under the
+  picker, `total − unspent = Σ trait cumulative costs + Σ boon level costs`
+  (sins add equally to both fields and cancel; a DM XP grant raises both).
+  The ledger is a convention, never reconstructed or enforced as a whole.
+  The one enforced addition is a **ceiling: `experience.unspent ≤
+  experience.total`**, so a refund can never recover more than was ever
+  spent.
+  - *Server:* a schema validator on the `experience` field (the pattern
+    `attributePointsValid` uses), so it fires at creation and on PATCHes
+    touching `experience.*` — not in `validateRPGRules`, which runs on every
+    write and would lock a rule-violating character out of unrelated
+    edits. No server pricing: `total` stays owner-settable (ADR-003).
+  - *Client:* `refund = min(price delta, total − unspent)`. Lowering or
+    removing a trait stays allowed when the refund is capped to 0; only the
+    refund shrinks, and the inline confirmation names the capped amount.
+  - Lands in **step 3** with tests; `ES §xp-ledger` and the Experience /
+    Out-of-engine lines of `docs/rpg-engine-semantics.md` change in that
+    same commit (lockstep — the digest must not lead the code).
+- **S2½-3. Refund eligibility and free grants.** Only traits refund
+  (abilities and spells alike, S2½-4), at any time — no acquisition
+  history exists, so there is no time window. Downgrade refunds the
+  dropped tiers (adept → novice 20, master → adept 30, master → novice
+  50); removal refunds the held tier's cumulative cost (10 / 30 / 60).
+  Talents never refund (decision 9). The vault has no respec rule, so this
+  is a house convenience (decision 2), not rules-as-written. **Gift-as-XP
+  convention:** a DM grants a free trait by adding it and raising `total`
+  by its price in the same PATCH, which makes it an ordinary refundable
+  trait; DM XP grants raise `total` and `unspent` together. A DM who edits
+  traits or XP by hand keeps the ledger; the picker never reconciles drift.
+  No per-entry `free` marker (decision 14's wire shape is unchanged).
+  Accepted residual risk: a free trait added without the convention
+  refunds only up to the XP actually spent (the ceiling).
+- **S2½-4. Spells refund like abilities.** `rpg/ru/01-core/magic.md`:
+  forgetting a spell never clears its permanent corruption. Corruption is
+  sibling-owned and the picker never touches `corruption.*`, so a refund
+  neither helps nor hurts there.
+- **S2½-5. Where the record lives.** This section is the decision record;
+  step 3 adds `ES §xp-ledger` as the stable cite target for `xp.mjs` and the
+  guard. Contract docs are not updated (S1-4).
+
+**Worked cases** (`total` / `unspent`; refunds already capped):
+
+| Case | Start | Action | Result |
+| --- | --- | --- | --- |
+| New: 2 novice + 1 adept | 50 / 0 | remove the adept | 50 / 30 |
+| New: sin 2, same picks, 1 boon | 60 / 5 | remove the adept | 60 / 35; boon and sin stay |
+| Legacy: pre-picker, nothing learned | 50 / 50 | buy a novice | 50 / 40 |
+| Legacy: free adept, nothing spent | 50 / 50 | remove it (raw +30) | 50 / 50, refund 0 |
+| Legacy: free adept, 20 spent on two novices | 50 / 30 | remove it (raw +30) | 50 / 50, refund 20 |
+| DM gift by convention: free adept, `total` +30 | 80 / 50 | remove it | 80 / 80 |
+| Legacy: uncredited sin 2 | 50 / 50 | none | sin stays; DM may credit both fields |
+| DM raised `total` only (+20) | 70 / 50 | refund a trait | cap is 70, so the +20 becomes spendable only through refunds — grant both fields |
+
+## Step-3 decisions (2026-12-19, with the user)
+
+Settled at the step-3 readiness review, before any step-3 code. They answer
+review follow-ups 1, 2 and 5 where those concern step 3, and record the
+gaps and drifts found while preparing it. The gaps are filed as
+`NB-60` – `NB-67`; the ones not yet reproduced carry a confirm / deny test.
+Step 3a's browser check later filed `NB-68` (creation-form error surfacing).
+
+- **S3-1. Open-dialog freshness: option B.** While the dialog is open, a
+  change to `experience`, `traits` or `talents` makes the caller refresh
+  it: the dialog re-evaluates the header renderer (counter and projection),
+  the selection status, the commit verdict and the commit button from
+  **current** state — the caller's `canCommit` reads current balance,
+  ownership and eligibility, not the snapshot taken at open. The card list,
+  `exclude`, `ownedLevel` and each rank's availability mark stay frozen
+  (NB-67); a held selection whose entry was learned elsewhere is blocked
+  with a reason, not cleared. The hook's shape (an option or a controller)
+  is chosen in step 4 with the first caller; the subscription belongs to
+  the caller and ends when the dialog settles (close, `hashchange`,
+  `signal`), with no refresh after that. The S2-5 save-time re-check stays
+  mandatory — the SSE stream can be down (NB-64). The dialog's own commit
+  closes it before the PATCH, so its own echo never arrives while open.
+- **S3-2. Telling the player: reuse the existing design.** The counter
+  cross-fades as design D24 draws it (instant under reduced motion), an
+  unaffordable held selection shows D18's Blocked footer with the
+  `canCommit` reason, and the dialog's live region announces "XP balance
+  changed to N". No new visual component and no Figma round; if the real
+  thing needs a visible notice, that opens a design round then.
+- **S3-3. Creation draft accounting is derived** (follow-up 1). A pure
+  function over the staged picks gives the balance: `CREATION_BUDGET +
+  Σ sin grants − Σ trait cumulative costs − Σ boon costs`. Both pickers
+  read the one staged draft; nothing stores or merges a balance, and
+  tradition membership derives from the staged traits the same way. Step 3
+  ships the function with tests; step 6 wires the staging. Nothing is
+  committed until the POST, so removing a staged pick is editing, not a
+  refund; open item D (un-staging a talent) is still answered in step 6,
+  but it can no longer be a ledger question.
+- **S3-4. Formatter stacking: merge when lossless** (follow-up 5).
+  `traitCardLines(entry, tier)` reads **catalog grants**, not resolved
+  character output (follow-up 7 owns that). It collects the effects of
+  every tier up to `tier` (ES §tier-stacking), sums same-target `addFlat`
+  into one line (+1, +1 → +2 Quick), keeps `setBase`, `multiply`, `cap` and
+  `remove` as separate lines, drops a line that merges to zero, and lets a
+  higher-tier action replace the lower-tier one with the same `id` while
+  different ids coexist (ES §actions-declarative). Catalog check
+  2026-12-19 (124 abilities and spells): 22 same-target repeats across
+  tiers, 16 `remove` modifiers, one negative `addFlat` (`axe-patterns`
+  adept, a standalone penalty), no cross-tier cancellation. Tests cover each
+  of these shapes, not one case per effect kind.
+- **S3-5. The hardening path stays deferred, not forgotten.** The user
+  will say when to go through it. Filed: NB-60 (no concurrency control),
+  NB-61 (suspected cross-field clobber), NB-62 (`increment` / `push`
+  half-usable), NB-63 (no server pricing), NB-64 (SSE dead end), NB-65 (no
+  PATCH serialization), NB-66 (list re-render cost), NB-67 (frozen cards).
+  Suggested order: run the confirm / deny tests for NB-61, NB-64 and NB-65;
+  the NB-66 containment check; option C (NB-67); the PATCH queue (NB-65);
+  then the conflict policy (NB-60, NB-62). Interim stance: accepted risk
+  (ADR-003) plus the S2-5 re-check. `docs/roadmap.md` Phase 8 carries the
+  same item; step 7 reconciles every NB entry (fixed, denied, re-deferred
+  or given a roadmap home).
+- **S3-6. One plan, three sub-steps.** Step 3 stays in this plan — its
+  decisions are settled (S2½, S3-1 – S3-5) and a second plan would
+  duplicate them and add another sweep list. It is split into 3a (server
+  ceiling + ledger docs), 3b (`xp.mjs`) and 3c (`trait-format.mjs`), run in
+  that order, each its own commit. The split isolates the risk: 3a and 3b
+  are small with final decisions; 3c carries the one open design question
+  (display names for the formatter) and a catalog-wide gate, so a problem
+  there cannot stall the XP model. The hardening path (S3-5) is the one
+  piece of work that does warrant its own plan, when the user opens it.
+
+**Drifts acknowledged and patched** (earlier decisions that technical
+findings or changed expectations overtook):
+
+| Earlier claim | What is true now | Amendment |
+| --- | --- | --- |
+| S2-5: SSE updates while open do not re-render the dialog; design D24 shows a live balance | Both cannot hold | S2-5 amended in place (S3-1) |
+| AGENTS.md "Domain Layer", `architecture.md` §3.6, ADR-013 layer table: the domain layer owns the write lock | The lock lives in storage (ADR-013 change 3) and covers only the final read-merge-write; the handler's read and validation sit outside it (NB-61) | Reworded in all three; ADR-013 non-goals point to NB-60 / NB-61. The archived NB-30 status wording stays as history |
+| ADR-013: lost-update prevention is "tracked separately" | No tracker existed | Filed as NB-60 |
+| Decision 2: "atomic PATCH" | One validated batch written once; not concurrency protection | Clarified in decision 2 |
+| `catalog-dialog.mjs` header: "The rendered data is frozen at open" | Partly stale once S3-1 lands | Rewritten with the hook in step 4, same commit |
+| `public/api.mjs` `patchCharacter` documents `{ field, value }` only | The server also accepts `operation` | Tracked as NB-62; documented when that is addressed |
+| ES §tier-stacking: cancellation cases are "re-tiered as narrative"; `reference-authoring.md` §0.3: undo a lower-tier effect with a negative `addFlat` / `remove` | The wording disagrees; no catalog entry cancels across tiers today | Reconcile in step 3, in the same commit as `ES §xp-ledger` |
+| ES "Experience": pricing and spending "happen at the table" | The picker does client-side pricing with a server ceiling (S2½-2) | Already scheduled with `ES §xp-ledger` in step 3 |
 
 ## Open items (settle at the step named)
 
@@ -837,35 +1031,125 @@ revisited during planning of their owning steps, not deferred to close-out.
   work is assigned before dependent implementation starts. Required data
   preparation must finish before spending / refunds are enabled. This is
   a decision gate, not permission to modify existing characters now.
+
+  > ✅ **Completed 2026-12-19.** Divergences from the text above: none in
+  > scope. `data/` was already empty (S1-2), so there was nothing to
+  > review; the policy is recorded in "Step-2½ decisions" (S2½-1 –
+  > S2½-5). Assigned transition work: (1) user — the pre-step-4 data gate
+  > (S2½-1); (2) agent — the `unspent ≤ total` ceiling with tests, plus
+  > `ES §xp-ledger` and the Experience / Out-of-engine updates in
+  > `docs/rpg-engine-semantics.md`, in step 3a, same commit (S2½-2).
 - **Step 3 — XP model + compact formatter (pure modules + tests).**
-  Requires the step-2½ decision. Reassess shared draft accounting and
-  mutation freshness (review follow-ups 1 / 2), and use the step-0
-  formatter metadata decisions (follow-up 5).
-  Record the open-dialog freshness policy under follow-up 2 before
-  dependent caller integration; amend S2-5 if live updates are chosen.
-  `public/utils/xp.mjs`: `TRAIT_TIER_COST = { novice: 10, adept: 20,
-  master: 30 }` (incremental), `traitCumulativeCost(tier)`,
-  `traitDelta(fromTier | null, toTier | null)`, `talentDelta(source,
-  fromLevel, toLevel)` for additions / increases only → `{ unspent,
-  total }` deltas (boon: `−5 × Δlevel` unspent; sin: `+5 × Δlevel` to
-  both), `canAfford(unspent, delta)`, `CREATION_BUDGET = 50`. Creation
-  tier eligibility is checked separately from affordability (decision 15).
-  `public/utils/trait-format.mjs`:
-  `summarizeEffect(effect)` (`+1 Quick`, `Acc → Dis`, `+2 Defense (heavy
-  armor)`, `Flag: fearless`, `Quality: piercing (polearm)`),
-  `summarizeAction(action)` (`SA · name · trigger`), `traitCardLines(entry,
-  tier)` → `{ equipment, stats, actions }` with prose summaries alongside
-  mechanized output as agreed in step 0. Do not implement the unsupported
-  leading-italic check-attribute parser. Tests
-  `test/client-xp.test.mts`, `test/client-trait-format.test.mts` (import
-  the `.mjs` directly, like `test/client-armor.test.mts`). **Done when:**
-  tests cover policy-eligible trait refund round-trips, boon charges / sin
-  grants on additions and upgrades, forbidden player talent decreases,
-  mixed-picker draft spending and the creation tier ceiling; formatter
-  coverage includes mixed prose / mechanics, cumulative effects and
-  action replacement, not just one case per effect / action kind.
-  The open-dialog freshness policy and its integration checks are
-  recorded, not left implicit in the styling fixtures.
+  Requires the step-2½ decision. Draft accounting and the open-dialog
+  freshness policy are settled (S3-3, S3-1); use the step-0 formatter
+  metadata decisions (follow-up 5) and the S3-4 stacking rule. Split on
+  2026-12-19 into three sub-steps (S3-6), run in this order, each its own
+  commit and confirmation stop. 3b cites what 3a records; 3c depends on
+  neither but carries the design risk, so it runs last and alone.
+  - **Step 3a — Server ceiling + ledger docs.** An `unspent ≤ total`
+    validator on the `experience` schema field (S2½-2), fired through the
+    cross-field pass at creation and on PATCHes touching `experience.*`
+    (the `attributePointsValid` pattern), never in `validateRPGRules`.
+    Cases in `test/validation.test.mts`: reject `unspent > total` at
+    creation, a PATCH raising `unspent` alone, a PATCH lowering `total`
+    below `unspent` and a wholesale `experience` PATCH breaking it;
+    accept raising both fields, a refund that lands exactly on the
+    ceiling, and a PATCH that does not touch `experience` on a character
+    already above it. Same commit, `docs/rpg-engine-semantics.md`: new
+    `ES §xp-ledger`, the Experience paragraph and the Out-of-engine XP
+    row, and the ES §tier-stacking / `reference-authoring.md` §0.3
+    reconciliation (drift table above). **Done when:** `npm run
+    typecheck` and `npm test` are green and the digest names the ceiling's
+    code location.
+
+    > ✅ **Completed 2026-12-19.** Divergences from the text above:
+    > - The validator is `rpgValidators.experienceCeilingValid` on the
+    >   `experience` field (`src/models/character.mts`). It passes when a
+    >   leaf is missing or non-numeric; the leaf schemas own type / `min` /
+    >   `required`. At creation an unspent-only seed never reaches it:
+    >   `experience.total` is `required`, so it fails as `REQUIRED` first
+    >   (the 50 / 50 default lives in the client, `DEFAULT_CHARACTER`).
+    > - Tests: seven update cases and two creation cases in
+    >   `test/validation.test.mts` (including `increment` and the
+    >   untouched-`experience` PATCH on an already-violating character); the
+    >   `getFieldPathsByProperty` inventory in `test/traversal.test.mts` now
+    >   counts four `validate` hooks.
+    > - Docs: `ES §xp-ledger` lives in a new **Experience** section of
+    >   `docs/rpg-engine-semantics.md` (between Talents and Out of engine).
+    >   The Gameplay-loop Experience bullet and the Out-of-engine row point
+    >   at it. ES §tier-stacking now states the real engine fact (no
+    >   cancellation primitive; compensating `addFlat` / `remove`; action
+    >   rewrite-by-id) and `reference-authoring.md` §0.3 points back. `ES
+    >   §xp-ledger` names no client code yet — 3b adds `xp.mjs` to its
+    >   **Where**.
+    > - Browser check (Playwright MCP, dev server, a throwaway character removed
+    >   afterwards with `scripts/hard-delete.mts`; `data/` is empty again):
+    >   the creation form accepts 50 / 50 (201); an `Unspent XP` of 60
+    >   returns 400 with the ceiling message; on the sheet, a `60` edit
+    >   sends one PATCH, gets 422 with the same error and the field snaps
+    >   back to 50. The creation form turned out to expose an **editable**
+    >   `Unspent XP` input and to show a server rejection only as a generic
+    >   line at the bottom of the form — filed as `NB-68`, folded into
+    >   step 6.
+  - **Step 3b — `public/utils/xp.mjs`.** `TRAIT_TIER_COST = { novice: 10,
+    adept: 20, master: 30 }` (incremental), `traitCumulativeCost(tier)`,
+    `traitDelta(fromTier | null, toTier | null)`, `talentDelta(source,
+    fromLevel, toLevel)` for additions / increases only → `{ unspent,
+    total }` deltas (boon: `−5 × Δlevel` unspent; sin: `+5 × Δlevel` to
+    both), `canAfford(unspent, delta)`, `clampRefund(unspent, total,
+    refund)` (the S2½-2 ceiling), `CREATION_BUDGET = 50`, and the derived
+    draft balance over staged picks (S3-3). Creation tier eligibility is
+    checked separately from affordability (decision 15). Cites
+    `ES §xp-ledger`. Test `test/client-xp.test.mts` imports the `.mjs`
+    directly, like `test/client-armor.test.mts`. **Done when:** tests
+    cover trait refund round-trips including the ceiling cap (the S2½
+    worked cases), boon charges / sin grants on additions and upgrades,
+    forbidden player talent decreases, mixed-picker draft spending from
+    one derived balance and the creation tier ceiling.
+
+    > ✅ **Completed 2026-12-19.** Divergences from the text above:
+    > - The API grew by the glue step 4 / step 6 need: `applyDelta(experience,
+    >   delta)` (a PATCH-ready `{ total, unspent }` with the ceiling applied),
+    >   `isCreationTierAllowed(tier)` and `creationTierViolations(traits)`
+    >   (decision 15's pick-time and submit-time checks), plus the constants
+    >   `TRAIT_TIERS`, `BOON_LEVEL_COST`, `SIN_LEVEL_GRANT` and
+    >   `CREATION_TIER_CEILING`.
+    > - The derived draft balance is `draftExperience(traits, talents)` →
+    >   `{ total, unspent }` (it returns `total` too, because the creation
+    >   POST needs it); `unspent` goes negative for an overspent draft and
+    >   the caller gates on `unspent >= 0`.
+    > - Misuse throws `RangeError` instead of returning a value: a talent
+    >   decrease (`talentDelta` is how "talents never refund" is enforced),
+    >   an unknown tier or source, a non-integer level, a negative refund
+    >   to `clampRefund`. The picker must not offer those moves.
+    > - `ES §xp-ledger`'s **Where** now names `public/utils/xp.mjs`, as
+    >   promised in 3a. Tests: `test/client-xp.test.mts`, 37 cases, including
+    >   every S2½ worked case.
+  - **Step 3c — `public/utils/trait-format.mjs`.** `summarizeEffect(effect)`
+    (`+1 Quick`, `Acc → Dis`, `+2 Defense (heavy armor)`, `Flag:
+    fearless`, `Quality: piercing (polearm)`), `summarizeAction(action)`
+    (`SA · name · trigger`), `traitCardLines(entry, tier)` → `{ equipment,
+    stats, actions }` with prose summaries alongside mechanized output as
+    agreed in step 0, stacking per S3-4. Do not implement the unsupported
+    leading-italic check-attribute parser. **Settle with the user before
+    coding** (record as S3c decisions in this plan): where display names
+    come from (the formatter stays pure and takes a caller-supplied `names`
+    resolver for attributes, secondaries and qualities; the client has no
+    qualities fetcher today, and step 4 builds the resolver — schema
+    labels plus a `getQualities()` call); the line format of each of the
+    8 target kinds and 5 modifier types; how `condition` / `appliesTo`
+    render; how a rank with a `summary` but no mechanics (172 of 372
+    ranks) and a rank with mechanics but no `summary` render; the
+    `startingEquipment` line. The 6 `appliesTo` entries that read as
+    kind-less in the 2026-12-19 survey are bare `"any"` strings (NB-69);
+    the formatter treats them, and `{ kind: "any" }`, as no condition. Test
+    `test/client-trait-format.test.mts`. **Done when:** coverage includes
+    mixed prose / mechanics, cumulative effects (summed `addFlat`, kept
+    `remove` / `setBase`, net-zero drop) and action replacement by id, not
+    just one case per effect / action kind; and a catalog-wide test runs
+    the formatter over every real entry and tier, asserting it never
+    throws, every mechanized effect and action yields a line and no
+    rank renders empty.
 - **Step 4 — Traits picker (view mode).** `trait-list.mjs` becomes a real
   editor on `createCatalogCache(api.getTraits)`: vacant card opens
   `openCatalogDialog` with all traits minus learned ids (decision 13),
@@ -884,11 +1168,22 @@ revisited during planning of their owning steps, not deferred to close-out.
   422 → inline error, no state change. Sheet card: compact lines from
   `traitCardLines`, the grade discs as the N/A/M control (design D22:
   a later disc raises, a lower learned disc lowers), a remove button with
-  an inline confirmation, each a single atomic PATCH with symmetric
+  an inline confirmation (naming the refund after the S2½-2 cap), each a
+  single atomic PATCH with symmetric
   refund; `experience.unspent`
   shown in the panel heading; `deps = ["traits", "experience"]`. Horizontal
-  scroll of cards (interim CSS only). Reassess mutation freshness and
-  dialog lifecycle (review follow-ups 2 / 6); choose display locations and
+  scroll of cards (interim CSS only). **Dialog freshness (S3-1 / S3-2):**
+  add the refresh hook to `catalog-dialog.mjs` (rewriting the "frozen at
+  open" line of its header comment in the same commit), have the sheet
+  subscribe to `experience` / `traits` / `talents` while its dialog is
+  open and release on settle, add a gallery scenario that changes the
+  balance while open, and verify in-browser with a real state change from a
+  second context (counter and projection, Blocked footer for a now
+  unaffordable held selection, the live-region announcement, no refresh
+  after close / `hashchange` / `signal`). Re-measure the list re-render
+  cost with the real catalog (NB-66) and confirm or deny NB-65 before
+  sheet spending is enabled. Reassess dialog lifecycle (review follow-up
+  6); choose display locations and
   fixtures for resolved outputs under follow-up 7.
   - **Term markers — non-blocking.** A separate authoring task (design
     plan D17); step 4 does not wait for it.
@@ -969,14 +1264,18 @@ revisited during planning of their owning steps, not deferred to close-out.
 - **Step 6 — Creation mode (shared staged draft).** In `mode === "create"`
   traits and talents use one creation-owned draft and one experience
   balance starting at `CREATION_BUDGET` (sins raise it), never PATCH.
-  Resolve the exact staging / subscription interface here (review
-  follow-up 1), not independent experience objects merged at submit.
+  Wire the one staged draft here (review follow-up 1; the balance is
+  derived from the staged picks, S3-3), not independent experience objects
+  merged at submit.
   Draft tradition membership follows staged traits. Hide `availability:
   "faction"` entries; enforce the adept tier ceiling independently of XP
   on selection and submission. Settle unsubmitted talent-choice semantics
   (open item D) without assuming a player refund exception. The creation
   view submits one coherent `traits` / `talents` / `experience` snapshot,
-  replacing the hidden `experience.total` input.
+  replacing the hidden `experience.total` input. Fold in NB-68 (the form
+  shows a server rejection only as a generic line at the bottom): surface
+  `details[].error` beside the field, and decide whether the `Unspent XP`
+  input stays editable at creation.
   **Done when:**
   in-browser: create with 2 novice + 1 adept → POST 201, sheet shows
   unspent 0 and the three traits; mixed trait / boon spending uses the same
@@ -991,7 +1290,9 @@ revisited during planning of their owning steps, not deferred to close-out.
   talents part of creation parity done (the "remember / recall" and
   "multi-pick" items were added 2026-10-24), narrow the preview-endpoint item's wording; `docs/architecture.md`
   mentions `catalog-dialog.mjs`; reconcile the review follow-ups with their
-  step decisions and the XP-transition gate; sweep the References list
+  step decisions and the XP-transition gate, and each of `NB-60` – `NB-68`
+  (fixed, denied, re-deferred in its tracker, or given a roadmap home —
+  S3-5); sweep the References list
   below; update repo memory with the picker recipe.
   **Done when:** `npm run typecheck`
   + `npm test` green; grep gate: no `data-action="trait-add"` /
@@ -1009,8 +1310,9 @@ revisited during planning of their owning steps, not deferred to close-out.
   **ui-browser-verify** rule); prepend the UTF-8 console line before node
   commands in PowerShell.
 - Server behaviour changes only in step 1 (defaults, derived traditions,
-  validator removal) in the current outline. Reassess that boundary if
-  the transition, concurrency or creation-guard decisions need more;
+  validator removal) and step 3a (the `unspent ≤ total` ceiling, S2½-2) in
+  the current outline. Reassess that boundary if
+  the concurrency or creation-guard decisions need more;
   data-contracts / schema-serializer tests confirm the learned-entry wire
   shapes remain unchanged.
 - Contract bookkeeping for the changed `traditions` values and write
@@ -1046,8 +1348,12 @@ empty list is fine — state it explicitly.
   - [x] Step 2b — Contents _(2026-10-25)_
   - [x] Step 2c — Dialog CSS pass _(2026-12-19; ran in
     `done/catalog-picker-styling-plan.md`)_
-- [ ] Step 2½ — Existing-character XP transition (decision gate)
+- [x] Step 2½ — Existing-character XP transition (decision gate)
+  _(2026-12-19)_
 - [ ] Step 3 — XP model + compact formatter
+  - [x] Step 3a — Server ceiling + ledger docs _(2026-12-19)_
+  - [x] Step 3b — `xp.mjs` _(2026-12-19)_
+  - [ ] Step 3c — `trait-format.mjs`
 - [ ] Step 4 — Traits picker (view mode)
 - [ ] Step 5 — Talents picker (view mode)
 - [ ] Step 6 — Creation mode (shared staged draft)

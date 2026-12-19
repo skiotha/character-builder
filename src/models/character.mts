@@ -45,6 +45,29 @@ const rpgValidators = {
     return true;
   },
 
+  // The XP ceiling (ES §xp-ledger): `unspent` can never exceed `total`, so a
+  // trait refund can never recover more than was ever spent. Hangs on the
+  // `experience` object so it fires for a PATCH to either leaf. A missing
+  // or non-numeric leaf passes here — type, `min` and `required` belong to
+  // the leaf schemas — and a partial wholesale value is re-checked on the
+  // merged character by the cross-field pass.
+  experienceCeilingValid: (
+    value: unknown,
+    _allData: Record<string, unknown>,
+  ): true | string => {
+    const xp = value as
+      | { total?: unknown; unspent?: unknown }
+      | null
+      | undefined;
+    const total = xp?.total;
+    const unspent = xp?.unspent;
+    if (typeof total !== "number" || typeof unspent !== "number") return true;
+    if (unspent > total) {
+      return `Unspent XP (${unspent}) cannot exceed total XP (${total})`;
+    }
+    return true;
+  },
+
   currentHealthValid: (
     value: unknown,
     allData: Record<string, unknown>,
@@ -529,6 +552,8 @@ export const CHARACTER_SCHEMA: Record<
   experience: {
     type: "object",
     permissions: perm_default,
+    validate: rpgValidators.experienceCeilingValid,
+    error: "Unspent XP cannot exceed total XP",
 
     total: {
       type: "number",

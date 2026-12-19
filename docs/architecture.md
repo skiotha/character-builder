@@ -160,7 +160,7 @@ Calculates derived character stats from primary attributes and active effects.
 
 ### 3.6 Domain Layer
 
-The domain layer (`src/models/index.mts`) is the single entry point for character mutations and the canonical place to read characters. It owns cross-cutting invariants — merge semantics, derived recalculation, SSE broadcast, and the per-character write lock — that handlers used to do ad-hoc. See [ADR-013](decisions/013-domain-layer-mutation-gate.md).
+The domain layer (`src/models/index.mts`) is the single entry point for character mutations and the canonical place to read characters. It owns cross-cutting invariants — merge semantics, derived recalculation and SSE broadcast — that handlers used to do ad-hoc; the per-character write lock sits one layer down in storage (§3.7). See [ADR-013](decisions/013-domain-layer-mutation-gate.md).
 
 - Handlers translate HTTP into domain calls and back; they never reach past the domain layer.
 - Storage (below) is internal — outside `src/models/` and the explicit `src/lib/backup.mts` carve-out, no module imports from `#models/storage`.
@@ -173,7 +173,7 @@ File-based JSON persistence with an in-memory index. Internal CRUD module called
 - Each character is a separate `.json` file in `data/characters/`
 - An `index.json` maintains lookup maps: `byId`, `byBackupCode`, `byPlayer`, `all`
 - Index is loaded into memory at startup, kept in sync on writes
-- Per-character write lock serializes concurrent writers to the same file
+- Per-character write lock serializes concurrent writers to the same file: it covers the final read-merge-write inside `updateCharacter`, not the PATCH handler's earlier read and validation (NB-61), and it does not prevent lost updates (NB-60)
 - Backup system: snapshot-based, stored in `data/backups/`
 
 ### 3.8 SSE (Server-Sent Events)

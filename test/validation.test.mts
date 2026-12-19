@@ -363,6 +363,36 @@ describe("validateCharacterCreation", () => {
     assert.ok(xpErr, "should reject negative unspent XP");
   });
 
+  // ── XP ceiling (ES §xp-ledger) ────────────────────────────────
+
+  const findCeilingErr = (errors: ValidationError[]) =>
+    errors.find(
+      (e) => e.code === "CROSS_FIELD_VALIDATION" && e.field === "experience",
+    );
+
+  it("rejects unspent XP above total XP", () => {
+    const input = minimalCreationInput({
+      experience: { total: 50, unspent: 60 },
+    });
+    const result = validateCharacterCreation(input, "p1", "Player One");
+    assert.equal(result.success, false);
+    assert.match(findCeilingErr(result.errors)!.error, /60.*50/);
+  });
+
+  it("accepts unspent equal to total, and a raised total with a spent part", () => {
+    for (const experience of [
+      { total: 50, unspent: 50 },
+      { total: 80, unspent: 30 },
+    ]) {
+      const result = validateCharacterCreation(
+        minimalCreationInput({ experience }),
+        "p1",
+        "Player One",
+      );
+      assert.equal(result.success, true, JSON.stringify(experience));
+    }
+  });
+
   // ── Output shape on success ───────────────────────────────────
 
   it("output validatedData contains playerId, player, created, lastModified", () => {
@@ -571,6 +601,83 @@ describe("validateCharacterUpdate", () => {
     );
     assert.equal(result.errors.length, 0);
     assert.equal(result.validUpdates.length, 2);
+  });
+
+  // ── XP ceiling (ES §xp-ledger) ────────────────────────────────
+
+  const ceilingErr = (errors: ValidationError[]) =>
+    errors.find(
+      (e) => e.code === "CROSS_FIELD_VALIDATION" && e.field === "experience",
+    );
+
+  it("rejects a PATCH that raises unspent alone above total", async () => {
+    const result = await validateCharacterUpdate(
+      [{ field: "experience.unspent", value: 51 }],
+      makeCharacter({ experience: { total: 50, unspent: 50 } }),
+      "owner",
+    );
+    assert.match(ceilingErr(result.errors)!.error, /51.*50/);
+  });
+
+  it("rejects an increment that pushes unspent above total", async () => {
+    const result = await validateCharacterUpdate(
+      [{ field: "experience.unspent", value: 10, operation: "increment" }],
+      makeCharacter({ experience: { total: 70, unspent: 65 } }),
+      "owner",
+    );
+    assert.ok(ceilingErr(result.errors));
+  });
+
+  it("rejects a PATCH that lowers total below unspent", async () => {
+    const result = await validateCharacterUpdate(
+      [{ field: "experience.total", value: 55 }],
+      makeCharacter({ experience: { total: 70, unspent: 60 } }),
+      "owner",
+    );
+    assert.ok(ceilingErr(result.errors));
+  });
+
+  it("rejects a wholesale experience PATCH that breaks the ceiling", async () => {
+    const result = await validateCharacterUpdate(
+      [{ field: "experience", value: { total: 50, unspent: 60 } }],
+      makeCharacter(),
+      "owner",
+    );
+    assert.equal(result.validUpdates.length, 0);
+    assert.ok(result.errors.length > 0);
+  });
+
+  it("accepts raising total and unspent together (a DM XP grant)", async () => {
+    const result = await validateCharacterUpdate(
+      [
+        { field: "experience.total", value: 80 },
+        { field: "experience.unspent", value: 80 },
+      ],
+      makeCharacter({ experience: { total: 50, unspent: 50 } }),
+      "dm",
+    );
+    assert.equal(result.errors.length, 0);
+    assert.equal(result.validUpdates.length, 2);
+  });
+
+  it("accepts a refund that lands exactly on the ceiling", async () => {
+    const result = await validateCharacterUpdate(
+      [{ field: "experience.unspent", value: 50 }],
+      makeCharacter({ experience: { total: 50, unspent: 30 } }),
+      "owner",
+    );
+    assert.equal(result.errors.length, 0);
+  });
+
+  it("leaves a PATCH that does not touch experience alone, even above the ceiling", async () => {
+    // The hook is scoped to touched subtrees, so a legacy character that
+    // already breaks the ceiling can still edit unrelated fields.
+    const result = await validateCharacterUpdate(
+      [{ field: "characterName", value: "Newname" }],
+      makeCharacter({ experience: { total: 50, unspent: 60 } }),
+      "owner",
+    );
+    assert.equal(result.errors.length, 0);
   });
 
   it("rejects a weapons PATCH carrying an unknown quality id (pre-recalc)", async () => {
@@ -1088,13 +1195,14 @@ describe("validateRPGRules", () => {
 describe("validateCrossFieldRules", () => {
   it("returns no errors for a valid character with the real validator list", () => {
     // The fields carrying validate hooks: the attributes budget, the
-    // health range, and the combat carried tuple. makeCharacter satisfies
-    // all three.
+    // health range, the combat carried tuple and the XP ceiling.
+    // makeCharacter satisfies all four.
     const char = makeCharacter();
     const fieldsWithValidation = [
       "attributes",
       "attributes.secondary.toughness.current",
       "combat.carried",
+      "experience",
     ];
     const errors = validateCrossFieldRules(char, fieldsWithValidation);
     assert.equal(errors.length, 0);
