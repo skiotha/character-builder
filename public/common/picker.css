@@ -191,6 +191,9 @@
         min-block-size: 0;
         padding-inline-end: var(--sm-pad);
         overflow-y: auto;
+        /* DS §focus: keyboard scrolling reveals the 0.75rem focus underline
+           drawn below a control, not just the control's own box. */
+        scroll-padding-block-end: 0.75rem;
         scrollbar-gutter: stable;
         scrollbar-color: var(--border-default) transparent;
         scrollbar-width: thin;

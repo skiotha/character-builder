@@ -4,7 +4,7 @@
 partial (font pass and SVG pipeline done; the drawings are owned by the
 roadmap's Phase 8 "Visual redesign" item). The code half (the parent's
 step 2c) moved to
-[`catalog-picker-styling-plan.md`](../catalog-picker-styling-plan.md);
+[`catalog-picker-styling-plan.md`](./catalog-picker-styling-plan.md);
 the lasting rules live in
 [`docs/design-system.md`](../../../docs/design-system.md). Companion to
 [`catalog-picker-dialog-plan.md`](../catalog-picker-dialog-plan.md): that
@@ -1926,7 +1926,7 @@ outcome, not on a commit.
   > ✅ **Completed 2026-11-15.** Divergences from the text above:
   > - Closed before the code work, by the user's choice: the parent's
   >   step 2c outgrew one step and became its own plan,
-  >   [`catalog-picker-styling-plan.md`](../catalog-picker-styling-plan.md),
+  >   [`catalog-picker-styling-plan.md`](./catalog-picker-styling-plan.md),
   >   which owns open items S and F, the leftovers for the browser
   >   (D10 chip hover, D13 / D24 counter, D17 tooltip route, D34 long
   >   Traditions value) and the step-2c gate.

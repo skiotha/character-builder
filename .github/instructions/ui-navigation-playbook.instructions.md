@@ -125,7 +125,13 @@ were ironed out or register a new bug.
 - Catalog pickers don't exist for traits, talents, rituals, and manual
   effects — they cannot be added through the UI (see
   `docs/roadmap.md`, Phase 6 chunk table). Seed that state via the API
-  (PATCH with catalog ids) or fixtures instead.
+  (PATCH with catalog ids) or fixtures instead. The picker dialog itself
+  runs in the dev-only check gallery at `/__dev/catalog-picker/` under
+  `npm run start:dev` (production returns 404): pick a catalog, viewport
+  and scenario; fixed fixtures, no character writes. One fixture opens
+  directly at
+  `/__dev/catalog-picker/frame.html?catalog=traits|talents|rituals&scenario=<name>`
+  (scenario names in `dev/catalog-picker/fixtures.mjs`).
 
 ## Seeding a fixture via the API
 

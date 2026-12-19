@@ -1,33 +1,26 @@
 # Plan — Catalog picker: styling (design → code)
 
-**Status:** active — Part 0 complete (2026-11-17). Part 1 complete
-(2026-11-20). Part 2 complete (2026-11-23).
-Part 3a complete (2026-11-24).
-Part 3b complete (2026-11-26); metadata indentation refined to match
-the Figma entries (2026-12-01).
-Parts 3c and 3d complete (2026-12-01). Part 3 is signed off.
-Part 4a complete and signed off (2026-12-03), including the scrollbar
-rail follow-up. Part 4b complete and signed off (2026-12-03);
-Part 4c complete and signed off (2026-12-08), including the user's
-native on-screen-keyboard check. Part 4 is complete.
-Part 5a is complete and signed off (2026-12-12). Part 5b is complete
-and signed off (2026-12-12), after the talent card-hover touch from
-review; Part 5 is complete.
-The pre-close-out scrollbar rail-ends gate is complete and signed off
-(2026-12-12); close-out is next.
-Open items S and F are resolved.
+**Status:** closed 2026-12-19, archived. Parts 0–5, the pre-close-out
+scrollbar rail-ends gate and close-out are done; the parent's step 2c
+is complete. Real catalog formatting, eligibility, pricing, saving and
+the open-dialog freshness policy stay with
+[`catalog-picker-dialog-plan.md`](../catalog-picker-dialog-plan.md)
+(steps 2½–6, review follow-up 2). The hand-drawn assets, token renaming,
+the stylesheet merge, Remember / Recall and Russian strings stay with
+their roadmap items. The lasting rules live in
+[`docs/design-system.md`](../../../docs/design-system.md).
 **Owner:** user (design authority, reviews every part in the browser,
 commits) + agent (CSS, the behaviour the design adds, browser checks)
 **Session note:** sessions start cold. This file, the approved Figma
 `picker` frames, the `Components` library and
-[`docs/design-system.md`](../../docs/design-system.md) are the hand-off.
+[`docs/design-system.md`](../../../docs/design-system.md) are the hand-off.
 Keep this file current as parts land (✅ divergence blockquotes under
 each part).
 **Trigger:** The picker's design is approved for all three catalogs at
 every layout
-([`catalog-picker-design-plan.md`](./done/catalog-picker-design-plan.md)).
+([`catalog-picker-design-plan.md`](./catalog-picker-design-plan.md)).
 Bringing the dialog up to it was step 2c of
-[`catalog-picker-dialog-plan.md`](./catalog-picker-dialog-plan.md), but
+[`catalog-picker-dialog-plan.md`](../catalog-picker-dialog-plan.md), but
 the work outgrew one step: chrome, aside, cards, four layouts, states and
 motion, plus a few questions left for the browser. This plan owns step
 2c; the parent's step 2c is a pointer here.
@@ -234,8 +227,8 @@ Moved from the parent's step 2c:
   The no-meta example retains only the intended 24 px header-to-ranks
   gap. Both metadata-bearing references retain their 46 px metadata
   group, two visible rows and original header geometry. Figma exports
-  were also visually checked: [no-meta example](../../.playwright-mcp/3a-figma-readback-no-meta.png)
-  and [Acrobatics](../../.playwright-mcp/3a-figma-readback-acrobatics.png)
+  were also visually checked: [no-meta example](../../../.playwright-mcp/3a-figma-readback-no-meta.png)
+  and [Acrobatics](../../../.playwright-mcp/3a-figma-readback-acrobatics.png)
   (local, gitignored; the latter is clipped at the enclosing scrollport,
   but shows the complete header).
 
@@ -535,11 +528,11 @@ substeps. Substeps run in the listed order.
     the talent / ritual stand-ins also passed.
 
     Local review captures (gitignored, not regression baselines):
-    [desktop](../../.playwright-mcp/3a-review-desktop.png),
-    [Acrobatics lower content](../../.playwright-mcp/3a-review-acrobatics-bottom.png),
-    [Witches' Circle](../../.playwright-mcp/3a-review-witches-circle.png),
-    [Anathema](../../.playwright-mcp/3a-review-anathema.png),
-    [Street Fighting](../../.playwright-mcp/3a-review-street-fighting.png).
+    [desktop](../../../.playwright-mcp/3a-review-desktop.png),
+    [Acrobatics lower content](../../../.playwright-mcp/3a-review-acrobatics-bottom.png),
+    [Witches' Circle](../../../.playwright-mcp/3a-review-witches-circle.png),
+    [Anathema](../../../.playwright-mcp/3a-review-anathema.png),
+    [Street Fighting](../../../.playwright-mcp/3a-review-street-fighting.png).
 
   - **3b — Talent cards.** Build reusable boon / sin presentation with
     level selection and fixture-supplied cost / gain text.
@@ -658,11 +651,11 @@ substeps. Substeps run in the listed order.
     documentation checks passed.
 
     Local review captures (gitignored, not regression baselines):
-    [selected boon](../../.playwright-mcp/3b-review-selected.png),
-    [selected sin](../../.playwright-mcp/3b-review-sin.png),
-    [level focus](../../.playwright-mcp/3b-review-level-focus.png),
-    [single-level focus](../../.playwright-mcp/3b-review-single-focus.png),
-    [lower entries](../../.playwright-mcp/3b-review-lower-entries.png).
+    [selected boon](../../../.playwright-mcp/3b-review-selected.png),
+    [selected sin](../../../.playwright-mcp/3b-review-sin.png),
+    [level focus](../../../.playwright-mcp/3b-review-level-focus.png),
+    [single-level focus](../../../.playwright-mcp/3b-review-single-focus.png),
+    [lower entries](../../../.playwright-mcp/3b-review-lower-entries.png).
 
     Review-amendment verification (Chrome Canary, 2026-11-26): an
     unselected title / body click selects level I; repeated whole-card
@@ -673,7 +666,7 @@ substeps. Substeps run in the listed order.
     is checked before the caller re-renders. Single-level body clicks
     and unavailable trait guards still pass. Metadata sizing is unchanged.
     Typecheck and 76 targeted fixture / documentation checks passed.
-    [Follow-up capture](../../.playwright-mcp/3b-review-card-click.png).
+    [Follow-up capture](../../../.playwright-mcp/3b-review-card-click.png).
 
   - **3c — Ritual cards.** Build reusable untiered presentation with
     traditions, availability and long-content cases.
@@ -739,10 +732,10 @@ substeps. Substeps run in the listed order.
     passed.
 
     Local review captures (gitignored, not regression baselines):
-    [desktop](../../.playwright-mcp/3c-ritual-desktop.png),
-    [long content](../../.playwright-mcp/3c-ritual-long-content.png),
-    [keyboard focus](../../.playwright-mcp/3c-ritual-focus.png),
-    [capacity blocked](../../.playwright-mcp/3c-ritual-limit.png).
+    [desktop](../../../.playwright-mcp/3c-ritual-desktop.png),
+    [long content](../../../.playwright-mcp/3c-ritual-long-content.png),
+    [keyboard focus](../../../.playwright-mcp/3c-ritual-focus.png),
+    [capacity blocked](../../../.playwright-mcp/3c-ritual-limit.png).
 
   - **3d — Compact previews and tooltips.** Build the real compact
     previews for all three catalogs, settle long Traditions text and
@@ -774,11 +767,11 @@ substeps. Substeps run in the listed order.
     The badge hint fit a 320 px viewport at 288 px wide; that is a hint
     check, not sign-off on the responsive picker or on-screen keyboard.
 
-    Local review captures: [trait](../../.playwright-mcp/3d-traits.png),
-    [talent](../../.playwright-mcp/3d-talents.png),
-    [ritual with mark](../../.playwright-mcp/3d-ritual-mark.png),
-    [action hint](../../.playwright-mcp/3d-action-hint.png),
-    [truncated spell traditions and hint](../../.playwright-mcp/3d-spell-hint.png).
+    Local review captures: [trait](../../../.playwright-mcp/3d-traits.png),
+    [talent](../../../.playwright-mcp/3d-talents.png),
+    [ritual with mark](../../../.playwright-mcp/3d-ritual-mark.png),
+    [action hint](../../../.playwright-mcp/3d-action-hint.png),
+    [truncated spell traditions and hint](../../../.playwright-mcp/3d-spell-hint.png).
 - **Part 4 — Layouts.** Slim aside, one column, short windows, touch and
   the on-screen keyboard (DS §responsive; design D32, D33). Implement
   the filter toggle with active-chip count and accessible name, the
@@ -791,11 +784,10 @@ substeps. Substeps run in the listed order.
   correct focus restoration, without dismissing the picker; touch targets
   and keyboard behaviour are exercised, not inferred from screenshots.
 
-  > ⏳ **Partial.** Responsive geometry, filter disclosure and the narrow
-  > preview popover are signed off. Deferred parts: touch targets,
-  > autofocus and on-screen
-  > keyboard / Search behavior (**4c**). Desktop resize and control checks
-  > do not sign off the touch / keyboard work.
+  > ✅ **Completed 2026-12-08.**
+  > Divergences from the text above: none beyond those recorded under
+  > 4a–4c. Native on-screen-keyboard acceptance is the user's own phone
+  > check, recorded under 4c.
 
   - **4a — Responsive geometry.** Implement slim-aside, floating
     one-column, phone and short-window layouts; settle breakpoints.
@@ -869,13 +861,13 @@ substeps. Substeps run in the listed order.
     the same development server entry point without the watcher.
 
     Local review captures (gitignored, not regression baselines):
-    [slim traits](../../.playwright-mcp/4a-traits-slim.png),
-    [floating one column](../../.playwright-mcp/4a-traits-single.png),
-    [320 px traits](../../.playwright-mcp/4a-traits-small-phone.png),
-    [phone talents](../../.playwright-mcp/4a-talents-phone.png),
-    [320 px rituals](../../.playwright-mcp/4a-rituals-small-phone.png),
-    [short window](../../.playwright-mcp/4a-traits-short.png),
-    [wrapped blocked reason](../../.playwright-mcp/4a-ritual-blocked-wrap.png).
+    [slim traits](../../../.playwright-mcp/4a-traits-slim.png),
+    [floating one column](../../../.playwright-mcp/4a-traits-single.png),
+    [320 px traits](../../../.playwright-mcp/4a-traits-small-phone.png),
+    [phone talents](../../../.playwright-mcp/4a-talents-phone.png),
+    [320 px rituals](../../../.playwright-mcp/4a-rituals-small-phone.png),
+    [short window](../../../.playwright-mcp/4a-traits-short.png),
+    [wrapped blocked reason](../../../.playwright-mcp/4a-ritual-blocked-wrap.png).
 
     **Review follow-up — scrollbar rail and breakpoint rationale.**
 
@@ -914,9 +906,9 @@ substeps. Substeps run in the listed order.
     the rail runs under the thumb. No browser errors or observer-loop
     warnings occurred. Typecheck passed.
 
-    Follow-up captures: [desktop rail](../../.playwright-mcp/4a-rail-desktop.png),
-    [phone rail](../../.playwright-mcp/4a-rail-phone.png),
-    [native overlay, no rail](../../.playwright-mcp/4a-rail-overlay.png).
+    Follow-up captures: [desktop rail](../../../.playwright-mcp/4a-rail-desktop.png),
+    [phone rail](../../../.playwright-mcp/4a-rail-phone.png),
+    [native overlay, no rail](../../../.playwright-mcp/4a-rail-overlay.png).
 
   - **4b — Filter and preview controls.** Implement the filter toggle,
     active-chip count / accessible name and footer preview popover.
@@ -974,14 +966,14 @@ substeps. Substeps run in the listed order.
     in the final checks.
 
     Local review captures:
-    [traits](../../.playwright-mcp/4b-traits-phone.png),
-    [talents](../../.playwright-mcp/4b-talents-phone.png),
-    [rituals](../../.playwright-mcp/4b-rituals-phone.png),
-    [expanded filters](../../.playwright-mcp/4b-filters-expanded.png),
-    [short window](../../.playwright-mcp/4b-short.png),
-    [scrolling short preview](../../.playwright-mcp/4b-short-scrolling.png),
-    [wrapped blocked reason](../../.playwright-mcp/4b-rituals-blocked.png),
-    [desktop regression](../../.playwright-mcp/4b-desktop-regression.png).
+    [traits](../../../.playwright-mcp/4b-traits-phone.png),
+    [talents](../../../.playwright-mcp/4b-talents-phone.png),
+    [rituals](../../../.playwright-mcp/4b-rituals-phone.png),
+    [expanded filters](../../../.playwright-mcp/4b-filters-expanded.png),
+    [short window](../../../.playwright-mcp/4b-short.png),
+    [scrolling short preview](../../../.playwright-mcp/4b-short-scrolling.png),
+    [wrapped blocked reason](../../../.playwright-mcp/4b-rituals-blocked.png),
+    [desktop regression](../../../.playwright-mcp/4b-desktop-regression.png).
 
   - **4c — Touch and on-screen keyboard.** Implement touch autofocus
     rules and the keyboard's Search action; verify tap targets and
@@ -1049,10 +1041,10 @@ substeps. Substeps run in the listed order.
     Browser / keyboard versions were not recorded.
 
     Local review captures (emulated touch, not regression baselines):
-    [traits](../../.playwright-mcp/4c-traits-touch.png),
-    [talents](../../.playwright-mcp/4c-talents-touch.png),
-    [rituals](../../.playwright-mcp/4c-rituals-touch.png),
-    [320 px ritual preview](../../.playwright-mcp/4c-ritual-preview-touch.png).
+    [traits](../../../.playwright-mcp/4c-traits-touch.png),
+    [talents](../../../.playwright-mcp/4c-talents-touch.png),
+    [rituals](../../../.playwright-mcp/4c-rituals-touch.png),
+    [320 px ritual preview](../../../.playwright-mcp/4c-ritual-preview-touch.png).
 - **Part 5 — States and motion.** Hover, `:focus-visible` (focus
   underlines), selected, disabled across every control; open / close
   with `@starting-style`; counter motion; everything instant under
@@ -1112,11 +1104,11 @@ substeps. Substeps run in the listed order.
     SVG normalization passed. The full-suite close-out gate is not claimed.
 
     Local review captures (not regression baselines):
-    [traits](../../.playwright-mcp/5a-traits-desktop.png),
-    [talents](../../.playwright-mcp/5a-talents-desktop.png),
-    [rituals](../../.playwright-mcp/5a-rituals-desktop.png),
-    [phone preview](../../.playwright-mcp/5a-traits-phone.png),
-    [blocked at 320 px](../../.playwright-mcp/5a-traits-blocked-320.png).
+    [traits](../../../.playwright-mcp/5a-traits-desktop.png),
+    [talents](../../../.playwright-mcp/5a-talents-desktop.png),
+    [rituals](../../../.playwright-mcp/5a-rituals-desktop.png),
+    [phone preview](../../../.playwright-mcp/5a-traits-phone.png),
+    [blocked at 320 px](../../../.playwright-mcp/5a-traits-blocked-320.png).
   - **5b — Motion and reduced motion.** Add open / close transitions and
     counter motion using the settled markup; finish search focus / clear
     state transitions (implementing the approved option 2 for "Search
@@ -1172,8 +1164,8 @@ substeps. Substeps run in the listed order.
     restores the ownership-aware target; touch selects the next level
     without a hover pose. No console errors. Typecheck and targeted picker
     tests passed. Local captures:
-    [unowned talent](../../.playwright-mcp/5b-talent-card-hover.png),
-    [two levels owned: level III hover](../../.playwright-mcp/5b-talent-owned-two-hover.png).
+    [unowned talent](../../../.playwright-mcp/5b-talent-card-hover.png),
+    [two levels owned: level III hover](../../../.playwright-mcp/5b-talent-owned-two-hover.png).
 
     CSS owns surface open / close, hover poses, search geometry / colours
     and the grey-fade / yellow-wipe chip swap. Web Animations handle
@@ -1221,13 +1213,13 @@ substeps. Substeps run in the listed order.
 
     Typecheck and targeted picker tests passed. Local settled-state
     captures (not motion recordings or regression baselines):
-    [traits](../../.playwright-mcp/5b-traits-desktop.png),
-    [talents](../../.playwright-mcp/5b-talents-desktop.png),
-    [rituals](../../.playwright-mcp/5b-rituals-desktop.png);
+    [traits](../../../.playwright-mcp/5b-traits-desktop.png),
+    [talents](../../../.playwright-mcp/5b-talents-desktop.png),
+    [rituals](../../../.playwright-mcp/5b-rituals-desktop.png);
     blocked previews at 320 px:
-    [traits](../../.playwright-mcp/5b-traits-320.png),
-    [talents](../../.playwright-mcp/5b-talents-320.png),
-    [rituals](../../.playwright-mcp/5b-rituals-320.png).
+    [traits](../../../.playwright-mcp/5b-traits-320.png),
+    [talents](../../../.playwright-mcp/5b-talents-320.png),
+    [rituals](../../../.playwright-mcp/5b-rituals-320.png).
 - **Pre-close-out — Scrollbar rail ends.** Scheduled by the user on
   2026-12-12 as a gate before close-out. With classic scrollbars, the
   user's Chrome draws arrow buttons at both ends of the native track, and
@@ -1298,11 +1290,110 @@ substeps. Substeps run in the listed order.
 
   Local comparison sheets, old rule against new, magnified (not
   regression baselines):
-  [scale 1.25, LTR / RTL / no buttons](../../.playwright-mcp/rail-ends-dpr125.png),
-  [scale factors 1 and 2](../../.playwright-mcp/rail-ends-dpr1-dpr2.png).
+  [scale 1.25, LTR / RTL / no buttons](../../../.playwright-mcp/rail-ends-dpr125.png),
+  [scale factors 1 and 2](../../../.playwright-mcp/rail-ends-dpr1-dpr2.png).
 - **Close-out.** The pre-close-out gate above is signed off; the
   parent's step-2c gate below passes; the parent's Progress ticks
   step 2c; this plan moves to `done/`.
+
+  > ✅ **Completed 2026-12-19.** Divergences from the text above:
+  >
+  > - The final keyboard pass found a focus regression. When forward
+  >   Tab scrolled a list control into view, the control stopped flush
+  >   with the list's bottom edge, and the list clipped its focus
+  >   underline, which is drawn below the control's box. Traits and
+  >   rituals were affected at several layouts, most at 844 × 390;
+  >   talents and backward Tab were not. The list now reserves
+  >   `scroll-padding-block-end: 0.75rem`, the underline's height, and
+  >   DS §focus records the rule. It was found and fixed before commit,
+  >   so it has no NB id.
+  > - Lifted out of this plan before archiving: the check-gallery recipe
+  >   into the **ui-navigation-playbook** rule, and the `picker.css`
+  >   merge intent into the roadmap's "Visual redesign" item.
+  > - Figma, at the user's request: the `Atoms/Scrollbar` (`1479:95`)
+  >   description now records the browser's half-gutter rail-end inset;
+  >   the drawing keeps its full-length rail. That write exposed
+  >   double-escaped HTML entities in 21 library descriptions, left by
+  >   earlier read-modify-write syncs: the Plugin API reads
+  >   `description` escaped and escapes it again on write. With the
+  >   user's approval all 21 are plain text again; no drawing, property
+  >   or geometry changed. The **ui-figma-source** rule records the
+  >   gotcha.
+
+  **User sign-off — 2026-12-19.** The user reviewed the close-out
+  captures against the `picker` frames, approved them, and kept the
+  focus fix in this close-out rather than deferring it as a bug.
+
+  Chrome Canary 162.0.8225.0 checks used the check gallery. All three
+  catalogs, in the selected state, kept the recorded dialog sizes with
+  no page or dialog sideways scrolling and the footer visible. The only
+  overflow is the primary button's 2 px border tilt, inside the
+  dialog's padding.
+
+  | Layout | Viewport | Dialog |
+  | --- | --- | --- |
+  | Desktop | 1264 × 864 | 1200 × 800 |
+  | Slim aside | 864 × 864 | 800 × 800 |
+  | Floating one column | 764 × 864 | 700 × 800 |
+  | Phone | 360 × 740 | 360 × 740 |
+  | Small phone | 320 × 568 | 320 × 568 |
+  | Short window | 844 × 390 | 844 × 390.4 (subpixel rounding) |
+
+  Keyboard: Tab reached every control in all three catalogs and in the
+  phone, no-matches, error and typed-search states, each with a visible
+  focus change (chips show it on their label). After the fix, forward
+  and backward Tab in every catalog at desktop, phone and short-window
+  sizes left no underline clipped; static captures are pixel-identical
+  with and without it. Hints open on hover and focus, stay while hovered
+  and close on hover-out; Escape closes only the hint, keeping the
+  picker and focus. On a phone the first Escape closes a hint inside the
+  preview and the second closes the preview, returning focus to its
+  toggle; light dismissal inside the picker keeps the picker open.
+
+  Emulated touch (mobile context, coarse pointer): opening focus lands
+  on Close, not search; Search moves focus to the first result without
+  selecting or committing; hint taps open and close without selecting;
+  rank and preview taps and Cancel work. Every probed control (Close,
+  Clear, filter toggle, Cancel, primary, terms, ranks, marks, chips,
+  talent levels) still hits 21 px from its center in each direction,
+  and a corner tap picks the intended level. Native on-screen-keyboard
+  evidence remains the user's 2026-12-08 phone check. Reduced motion
+  leaves no running animation on open, selection or chip changes, and
+  the dialog leaves the DOM at once on close.
+
+  The 2a / 2b paths, driven through `openCatalogDialog` directly, still
+  pass: Enter in search neither closes nor commits; ✕, Cancel, Escape,
+  a backdrop click, `hashchange` and an aborted `signal` each resolve
+  `null`, restore focus and leave no `<dialog>`; a second open resolves
+  `null`; `returnFocus` covers a removed opener. The delayed loader
+  shows, Retry recovers and focuses search, search / chips / `exclude`
+  narrow the list, a hidden selection survives, a blocked selection
+  disables the primary with its reason, Remember / Recall stay
+  disabled, and commit resolves `[{ entry, detail }]`. Every catalog ×
+  scenario at desktop and phone loaded without console errors, page
+  errors or failed requests. `npm run typecheck` clean; `npm test`
+  green.
+
+  Local review captures (gitignored, not regression baselines):
+  traits [desktop](../../../.playwright-mcp/closeout-traits-desktop.png),
+  [slim](../../../.playwright-mcp/closeout-traits-slim.png),
+  [one column](../../../.playwright-mcp/closeout-traits-single.png),
+  [phone](../../../.playwright-mcp/closeout-traits-phone.png),
+  [small phone](../../../.playwright-mcp/closeout-traits-small-phone.png),
+  [short](../../../.playwright-mcp/closeout-traits-short.png);
+  talents [desktop](../../../.playwright-mcp/closeout-talents-desktop.png),
+  [slim](../../../.playwright-mcp/closeout-talents-slim.png),
+  [one column](../../../.playwright-mcp/closeout-talents-single.png),
+  [phone](../../../.playwright-mcp/closeout-talents-phone.png),
+  [small phone](../../../.playwright-mcp/closeout-talents-small-phone.png),
+  [short](../../../.playwright-mcp/closeout-talents-short.png);
+  rituals [desktop](../../../.playwright-mcp/closeout-rituals-desktop.png),
+  [slim](../../../.playwright-mcp/closeout-rituals-slim.png),
+  [one column](../../../.playwright-mcp/closeout-rituals-single.png),
+  [phone](../../../.playwright-mcp/closeout-rituals-phone.png),
+  [small phone](../../../.playwright-mcp/closeout-rituals-small-phone.png),
+  [short](../../../.playwright-mcp/closeout-rituals-short.png);
+  [focus underline at the list's bottom edge](../../../.playwright-mcp/closeout-focus-scroll-padding.png).
 
 ## Verification
 
@@ -1325,7 +1416,7 @@ The parent's step-2c gate, owned here:
 ## References to sweep on completion
 
 - No outstanding code-side TODOs owned by this plan; both picker-tooltip
-  sites were implemented in 3d.
+  sites were implemented in 3d. Confirmed at close-out (2026-12-19).
 - `TODO(trait-recall)` in `catalog-dialog.mjs` cites the roadmap item,
   not this plan, and stays.
 
@@ -1351,4 +1442,4 @@ The parent's step-2c gate, owned here:
   - [x] 5a — States and focus
   - [x] 5b — Motion and reduced motion
 - [x] Pre-close-out — Scrollbar rail ends
-- [ ] Close-out
+- [x] Close-out

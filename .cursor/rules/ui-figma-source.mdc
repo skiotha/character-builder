@@ -101,6 +101,10 @@ design surface:
 - Load `figma-use` before the first `use_figma` call.
 - Touch only the nodes / page the request names — no incidental
   restyling, renaming, or reorganizing.
+- Component `description` reads back HTML-escaped (`&lt;`, `&#39;`), and
+  setting it escapes again. Decode the entities before writing a
+  read-modify-write back, or every round adds a layer that Figma then
+  shows literally.
 - Verify the result with a follow-up read and report what changed
   (node ids + names). Remove any temporary or test nodes before handing
   back.

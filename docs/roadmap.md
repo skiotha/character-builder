@@ -840,6 +840,11 @@ Discovered during Phase 3 Session 4. Moved from `deferred-tasks.md` §4.
       them; each replaces its placeholder SVG at the same slot size,
       followed by one check round in Figma and the browser. Expected
       before launch, though launch is not strictly gated on them.
+      Restyling the pages also retires the pre-ADR-012 global
+      stylesheet: `public/common/picker.css` (the picker's own `picker`
+      layer, with its semantic and type tokens and its breakpoints) then
+      merges into the new main stylesheet, and its `reset` sublayer,
+      which shields the dialog from the old global rules, can go.
 - [ ] Audit CSS for small-screen support (mobile, tablet breakpoints)
 - [ ] Add responsive layout for character form sections
 - [ ] Review dashboard card grid on narrow viewports

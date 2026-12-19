@@ -9,9 +9,9 @@ decisions recorded 2026-10-24 (see "Step-2 decisions"); step 2a done
 2026-10-25. Step-2b decisions recorded 2026-10-25 (see "Step-2b
 decisions"); step 2b done 2026-10-25. The dialog's visual design ran in
 [`catalog-picker-design-plan.md`](./done/catalog-picker-design-plan.md)
-(2026-10-25 – 2026-11-15); step 2c runs in
-[`catalog-picker-styling-plan.md`](./catalog-picker-styling-plan.md)
-(2026-11-15). Blocks
+(2026-10-25 – 2026-11-15); step 2c ran in
+[`catalog-picker-styling-plan.md`](./done/catalog-picker-styling-plan.md)
+(2026-11-15 – 2026-12-19); step 2 done 2026-12-19. Blocks
 [`phase6-chunkI-plan.md`](./phase6-chunkI-plan.md) step 3, which is now a
 pointer here.
 **Owner:** user (design authority + catalog authoring) + agent
@@ -803,13 +803,25 @@ revisited during planning of their owning steps, not deferred to close-out.
     styled card skeleton (all three catalogs) to the approved Figma
     `picker` frames now, instead of waiting for Chunk I step 5. Split
     out on 2026-11-15 into its own plan,
-    [`catalog-picker-styling-plan.md`](./catalog-picker-styling-plan.md),
+    [`catalog-picker-styling-plan.md`](./done/catalog-picker-styling-plan.md),
     which owns the scope, the behaviour the design adds and the gate.
     Its card skeletons are reusable presentation code exercised with
     fixtures, not throwaway gallery markup. Later integration supplies
     real formatted data, eligibility, prices and saving. Completing 2c
     does not close the live-update / freshness gap in review follow-up 2.
     **Done when:** that plan closes.
+
+    > ✅ **Completed 2026-12-19.** Divergences from the text above:
+    > none; the styling plan records its own. For steps 4–6, the dialog
+    > API grew beyond the step-2 sketch: `header` may be a function of
+    > the selection and commit verdict (counter projection),
+    > `renderSelectionStatus` describes the footer status, `previewHint`
+    > and `search.placeholder` tune the quiet texts. The reusable
+    > presentation lives in `public/components/catalog-entry.mjs`
+    > (`renderTraitEntry` / `renderTalentEntry` / `renderRitualEntry`
+    > and their `render*Preview` siblings; talents take a caller-owned
+    > `ownedLevel`). The JSDoc on `openCatalogDialog` is the current
+    > contract. Review follow-up 2 (open-dialog freshness) stays open.
 - **Step 2½ — Existing-character XP transition (decision gate).** Lock
   the policy with the user before implementing the XP model or enabling
   spending / refunds. Review current totals against potentially unpaid
@@ -1029,10 +1041,11 @@ empty list is fine — state it explicitly.
   _(2026-10-24; summaries are placeholders, authored iteratively)_
 - [x] Step 1 — Server groundwork: NB-51 defaults + derived traditions
   _(2026-10-24)_
-- [ ] Step 2 — Dialog primitive + API plumbing
+- [x] Step 2 — Dialog primitive + API plumbing _(2026-12-19)_
   - [x] Step 2a — Shell _(2026-10-25)_
   - [x] Step 2b — Contents _(2026-10-25)_
-  - [ ] Step 2c — Dialog CSS pass → `catalog-picker-styling-plan.md`
+  - [x] Step 2c — Dialog CSS pass _(2026-12-19; ran in
+    `done/catalog-picker-styling-plan.md`)_
 - [ ] Step 2½ — Existing-character XP transition (decision gate)
 - [ ] Step 3 — XP model + compact formatter
 - [ ] Step 4 — Traits picker (view mode)

@@ -214,6 +214,11 @@ mark, text) always carries it too.
     ritual name buttons use the text-button underline;
   - text fields → the field grows, its top line turns red, and it fills
     yellow with black text.
+
+  The underline sits below its control's box, so a scrolling list reserves
+  its height as end scroll padding (`scroll-padding-block-end: 0.75rem`
+  on the picker list): when keyboard focus scrolls a control into view,
+  its underline is not clipped at the list's bottom edge.
 - **Invalid** text fields (filled only) pulse yellow ↔ red; under
   reduced motion they hold steady red. **Read-only** fields draw lines,
   label and value in grey; text fields have no separate disabled state.
