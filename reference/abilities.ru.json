@@ -213,8 +213,7 @@
             "modifier": {
               "type": "setBase",
               "value": "discreet"
-            },
-            "appliesTo": ["any"]
+            }
           },
           {
             "tier": "C",
@@ -1006,8 +1005,7 @@
             "modifier": {
               "type": "addFlat",
               "value": 4
-            },
-            "appliesTo": ["any"]
+            }
           },
           {
             "tier": "C",
@@ -1028,8 +1026,7 @@
             "modifier": {
               "type": "addFlat",
               "value": 2
-            },
-            "appliesTo": ["any"]
+            }
           }
         ]
       }
@@ -1156,8 +1153,7 @@
             "modifier": {
               "type": "addFlat",
               "value": 2
-            },
-            "appliesTo": ["any"]
+            }
           },
           {
             "tier": "C",
@@ -3682,8 +3678,7 @@
             "tier": "A",
             "description": "Адепт получает на d4 меньше урона от всех атак.",
             "target": { "kind": "secondary", "stat": "armor" },
-            "modifier": { "type": "addFlat", "value": 4 },
-            "appliesTo": ["any"]
+            "modifier": { "type": "addFlat", "value": 4 }
           }
         ]
       },
@@ -3882,7 +3877,7 @@
             "description": "Любая броня защищает на +d2 лучше: легкая дает d6 вместо d4, средняя -- d8 вместо d6, тяжелая -- d10 вместо d8.",
             "target": { "kind": "secondary", "stat": "armor" },
             "modifier": { "type": "addFlat", "value": 2 },
-            "appliesTo": ["any"]
+            "condition": [{ "kind": "armorSlot", "values": ["body"] }]
           }
         ]
       },

@@ -280,7 +280,9 @@ when the designer changes the loop.*
   quality, a specific piece, a filled slot, or no armor at all.
 - **Engine.** `condition: ArmorCondition[]` gates `secondary` and
   `armorQuality` effects (AND across entries, OR within one entry's
-  `values[]`; per-piece evaluation for `armorQuality`). Effect-granted
+  `values[]`; per-piece evaluation for `armorQuality`). At character level
+  `armorSlot` passes when any listed slot holds a piece — it tests presence,
+  not armor value, so a body piece worth 0 armor still counts. Effect-granted
   armor-quality changes land in the `qualitiesEffective` overlay; authored
   `qualities` is never mutated.
 - **Where.** `matchesArmorConditions` + `applyArmorQuality` in

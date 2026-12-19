@@ -809,8 +809,8 @@ Worked example — *Exceptional Attribute (strong) +1*:
 }
 ```
 
-`appliesTo` is silently stripped with a warn — primary attributes are
-character-level, not slot-level.
+`appliesTo` is rejected here (the effect fails to load) — primary
+attributes are character-level, not slot-level.
 
 ### `secondary`
 
@@ -820,6 +820,10 @@ character-level, not slot-level.
 ```
 
 Modifier verbs: `addFlat` | `multiply` | `cap`. Not `setBase`, not `remove`.
+`appliesTo` is not for always-true gating on a `secondary` effect — omit it
+(a weapon-conditional predicate is the one legitimate use; the engine skips
+such an effect and the predicate rides to siblings, NB-34, §10). Use
+`condition` (§10.5) to gate it at character level.
 
 > **Toughness writes to `.max`.** `secondary.toughness` is the only
 > secondary stat with a `{ max, current }` shape. `addFlat` / `multiply`
@@ -902,7 +906,7 @@ Worked example — *Leader-novice* (shifts spell power to Appealing):
 }
 ```
 
-`appliesTo` is silently stripped with a warn — the field is
+`appliesTo` is rejected here (the effect fails to load) — the field is
 character-level, not slot-level.
 
 ### `initiativeAttribute`
@@ -976,8 +980,22 @@ If `appliesTo` is omitted or `[]`, the effect applies to every slot.
 `appliesTo` is engine-evaluated for `combat` and `weaponQuality` targets
 (per-slot fanout), and preserved as documentary metadata for `flag`
 targets (siblings consume it — see [§9.5](#95-roll-time-modifier-passthrough)).
-The parser strips it with a warn for `secondary`, `armorQuality`, and any
-future kinds.
+The parser accepts `appliesTo` on a `secondary` target, but `collectAllEffects`
+then **skips the whole effect** whenever the list is non-empty (NB-34, ES
+§conditional-secondary) — it cannot tell a real weapon predicate from an
+always-true `{ kind: "any" }`. So on a `secondary` effect:
+
+- a **weapon-conditional** predicate (`type` / `quality` / `id`) is intentional:
+  the effect is not applied, and the predicate rides to sibling apps as
+  documentary data;
+- to have the effect **apply**, omit `appliesTo` — never write `{ kind: "any" }`
+  (it switches the effect off) or `[]` (redundant); the catalog lint rejects both;
+- to gate it on equipped armor, use `condition` (§10.5).
+
+`appliesTo` entries are predicate **objects**; a bare string such as `"any"` is
+skipped by the parser with a warning, and the lint rejects it. On `primary`,
+`armorQuality`, `magicAttribute` and `initiativeAttribute` the parser rejects
+the whole effect, which fails the catalog load.
 
 ---
 

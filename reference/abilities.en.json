@@ -214,8 +214,7 @@
             "modifier": {
               "type": "setBase",
               "value": "discreet"
-            },
-            "appliesTo": ["any"]
+            }
           },
           {
             "tier": "C",
@@ -986,8 +985,7 @@
             "modifier": {
               "type": "addFlat",
               "value": 4
-            },
-            "appliesTo": ["any"]
+            }
           },
           {
             "tier": "C",
@@ -1008,8 +1006,7 @@
             "modifier": {
               "type": "addFlat",
               "value": 2
-            },
-            "appliesTo": ["any"]
+            }
           }
         ]
       }
@@ -1130,8 +1127,7 @@
             "modifier": {
               "type": "addFlat",
               "value": 2
-            },
-            "appliesTo": ["any"]
+            }
           },
           {
             "tier": "C",
@@ -3636,8 +3632,7 @@
             "tier": "A",
             "description": "The Adept takes d4 less damage from all attacks.",
             "target": { "kind": "secondary", "stat": "armor" },
-            "modifier": { "type": "addFlat", "value": 4 },
-            "appliesTo": ["any"]
+            "modifier": { "type": "addFlat", "value": 4 }
           }
         ]
       },
@@ -3836,7 +3831,7 @@
             "description": "Any armor protects +d2 better: light grants d6 instead of d4, medium d8 instead of d6, heavy d10 instead of d8.",
             "target": { "kind": "secondary", "stat": "armor" },
             "modifier": { "type": "addFlat", "value": 2 },
-            "appliesTo": ["any"]
+            "condition": [{ "kind": "armorSlot", "values": ["body"] }]
           }
         ]
       },

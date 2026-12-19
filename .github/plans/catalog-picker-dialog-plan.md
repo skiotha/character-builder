@@ -1140,9 +1140,14 @@ revisited during planning of their owning steps, not deferred to close-out.
     8 target kinds and 5 modifier types; how `condition` / `appliesTo`
     render; how a rank with a `summary` but no mechanics (172 of 372
     ranks) and a rank with mechanics but no `summary` render; the
-    `startingEquipment` line. The 6 `appliesTo` entries that read as
-    kind-less in the 2026-12-19 survey are bare `"any"` strings (NB-69);
-    the formatter treats them, and `{ kind: "any" }`, as no condition. Test
+    `startingEquipment` line. The 6 bare `"any"` strings found in the
+    2026-12-19 survey were catalog defects, deleted under NB-69 and now
+    rejected by the catalog lint; the formatter still ignores a
+    non-object `appliesTo` entry and treats `{ kind: "any" }` as no
+    condition rather than throwing. The six `secondary` effects that carry
+    real weapon predicates are skipped by the engine (NB-34), so settle
+    whether the formatter renders them as conditional lines or omits them.
+    Test
     `test/client-trait-format.test.mts`. **Done when:** coverage includes
     mixed prose / mechanics, cumulative effects (summed `addFlat`, kept
     `remove` / `setBase`, net-zero drop) and action replacement by id, not

@@ -1751,8 +1751,7 @@
             "modifier": {
               "type": "addFlat",
               "value": 1
-            },
-            "appliesTo": []
+            }
           }
         ],
         "reactions": [
@@ -2302,8 +2301,7 @@
             "modifier": {
               "type": "setBase",
               "value": "resolute"
-            },
-            "appliesTo": [{ "kind": "any" }]
+            }
           },
           {
             "tier": "A",

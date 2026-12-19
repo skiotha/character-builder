@@ -355,6 +355,47 @@ export function pickerMetadataGaps(
   return gaps;
 }
 
+/**
+ * Placement rules for the `appliesTo` of one effect or action (reference-
+ * authoring §10). It must be an array of predicate objects
+ * (`{ kind, values? }`); a bare string such as `"any"` is skipped by the
+ * parser with a warning (NB-69). A `secondary` effect may carry a real
+ * weapon predicate — the engine skips such an effect and the predicate
+ * rides to sibling apps as documentary data (NB-34, ES
+ * §conditional-secondary) — but an always-true one is a mistake: `{ kind:
+ * "any" }` restricts nothing yet makes the engine skip the effect, and `[]`
+ * does nothing, so the effect should omit `appliesTo` to apply. `entry` is
+ * the raw effect or action object; an action has no `target`, so only the
+ * shape rule applies to it. Returns one message per problem (report-all).
+ */
+export function checkAppliesTo(entry: unknown, where: string): string[] {
+  const errors: string[] = [];
+  const record = asRecord(entry);
+  if (!("appliesTo" in record)) return errors;
+  const { appliesTo } = record;
+
+  if (!Array.isArray(appliesTo)) {
+    errors.push(`${where}: appliesTo must be an array of predicate objects`);
+    return errors;
+  }
+  for (const element of appliesTo) {
+    if (typeof element !== "object" || element === null || Array.isArray(element)) {
+      errors.push(
+        `${where}: appliesTo entry ${JSON.stringify(element)} must be a predicate object such as { "kind": "any" }, or drop appliesTo (NB-69)`,
+      );
+    }
+  }
+  if (
+    asRecord(record.target).kind === "secondary" &&
+    appliesTo.every((p) => asRecord(p).kind === "any")
+  ) {
+    errors.push(
+      `${where}: an always-true appliesTo on a secondary effect is a mistake — { "kind": "any" } makes the engine skip it (NB-34) and [] does nothing; omit appliesTo`,
+    );
+  }
+  return errors;
+}
+
 describe("reference-lint", () => {
   for (const locale of LOCALES) {
     it(`${locale}: catalog is well-formed and cross-references resolve`, async () => {
@@ -453,6 +494,7 @@ describe("reference-lint", () => {
         }
         const effect = asRecord(raw);
         checkPredicates(effect.appliesTo, where);
+        errors.push(...checkAppliesTo(effect, where));
         const target = asRecord(effect.target);
         if (
           (target.kind === "weaponQuality" || target.kind === "armorQuality") &&
@@ -484,6 +526,7 @@ describe("reference-lint", () => {
           errors.push(`${where}: ${(err as Error).message}`);
         }
         checkPredicates(asRecord(raw).appliesTo, where);
+        errors.push(...checkAppliesTo(raw, where));
       };
 
       // Traits (abilities + spells): per-tier effects + actions.
@@ -719,6 +762,71 @@ describe("checkPickerMetadata", () => {
     });
     // Not an array; bad kind; unknown id; bad count + unknown key; duplicate.
     assert.equal(errors.length, 6, errors.join("\n"));
+  });
+});
+
+describe("checkAppliesTo", () => {
+  const combat = { kind: "combat", field: "bonusDamage" };
+  const secondary = { kind: "secondary", stat: "armor" };
+
+  it("accepts predicate objects, an empty list and an absent field", () => {
+    assert.deepEqual(
+      checkAppliesTo({ target: combat, appliesTo: [{ kind: "any" }] }, "w"),
+      [],
+    );
+    assert.deepEqual(
+      checkAppliesTo(
+        { target: combat, appliesTo: [{ kind: "type", values: ["sword"] }] },
+        "w",
+      ),
+      [],
+    );
+    assert.deepEqual(checkAppliesTo({ target: combat, appliesTo: [] }, "w"), []);
+    assert.deepEqual(checkAppliesTo({ target: secondary }, "w"), []);
+  });
+
+  it("accepts a real weapon predicate on a secondary effect (documentary, NB-34)", () => {
+    assert.deepEqual(
+      checkAppliesTo(
+        { target: secondary, appliesTo: [{ kind: "type", values: ["staff"] }] },
+        "w",
+      ),
+      [],
+    );
+  });
+
+  it("rejects a bare string entry — the parser skips it (NB-69)", () => {
+    const errors = checkAppliesTo({ target: combat, appliesTo: ["any"] }, "w");
+    assert.equal(errors.length, 1);
+    assert.match(errors[0]!, /"any".*predicate object/);
+  });
+
+  it("rejects a non-array appliesTo and reports each bad entry once", () => {
+    assert.equal(
+      checkAppliesTo({ target: combat, appliesTo: "any" }, "w").length,
+      1,
+    );
+    assert.equal(
+      checkAppliesTo({ target: combat, appliesTo: ["any", 3, null] }, "w").length,
+      3,
+    );
+  });
+
+  it("rejects an always-true appliesTo on a secondary effect (NB-34 skips it)", () => {
+    for (const appliesTo of [
+      [{ kind: "any" }],
+      [{ kind: "any" }, { kind: "any" }],
+      [],
+    ]) {
+      const errors = checkAppliesTo({ target: secondary, appliesTo }, "w");
+      assert.equal(errors.length, 1, JSON.stringify(appliesTo));
+      assert.match(errors[0]!, /always-true appliesTo on a secondary/);
+    }
+  });
+
+  it("applies only the shape rule to an action (no target)", () => {
+    assert.deepEqual(checkAppliesTo({ appliesTo: [{ kind: "any" }] }, "w"), []);
+    assert.equal(checkAppliesTo({ appliesTo: ["any"] }, "w").length, 1);
   });
 });
 

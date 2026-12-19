@@ -2,10 +2,15 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 import { loadRegistry } from "../../src/rules/registry.mts";
+import { recalculate } from "../../src/rules/derived.mts";
 import {
   deserializeAction,
   deserializeEffect,
 } from "../../src/rules/effects.mts";
+
+import { makeTypedCharacter } from "../helpers/fixtures.mts";
+
+import type { ArmorPiece, LearnedTrait } from "../../src/rpg-types.mts";
 
 // ── loadRegistry over the real reference catalog ───────────────────
 //
@@ -116,6 +121,38 @@ describe("loadRegistry (real reference data)", () => {
     });
     // Unknown ids resolve to null.
     assert.equal(registry.lookupWeapon("does-not-exist"), null);
+  });
+});
+
+// ── Real catalog effects through recalculate ───────────────────────
+
+describe("real catalog effects through recalculate", () => {
+  const soldier: LearnedTrait[] = [
+    { id: "soldier", tier: "novice", source: "ability" },
+  ];
+
+  function piece(id: string, armor: number): ArmorPiece {
+    return { id, name: id, armor, qualities: [], qualitiesEffective: [] };
+  }
+
+  async function armorWith(
+    traits: LearnedTrait[],
+    body: ArmorPiece | null,
+    plug: ArmorPiece | null,
+  ): Promise<number> {
+    const registry = await loadRegistry();
+    const char = makeTypedCharacter({ traits });
+    char.equipment.armor = { body, plug };
+    return recalculate(char, registry).attributes.secondary.armor;
+  }
+
+  it("Soldier novice adds +2 armor only while body armor is worn (NB-70)", async () => {
+    const body = piece("light_armor", 4);
+    assert.equal(await armorWith([], body, null), 4);
+    assert.equal(await armorWith(soldier, body, null), 6);
+    // Nothing worn, or a plug alone (a plug has no native mitigation): no bonus.
+    assert.equal(await armorWith(soldier, null, null), 0);
+    assert.equal(await armorWith(soldier, null, piece("plug", 0)), 0);
   });
 });
 

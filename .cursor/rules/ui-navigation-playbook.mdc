@@ -16,8 +16,8 @@ were ironed out or register a new bug.
 
 ## Setup & tooling quirks
 
-- `npm run start:dev` → `http://127.0.0.1:3000`. Catalog `[effects]` warn
-  lines at startup are expected authoring noise, not a failure.
+- `npm run start:dev` → `http://127.0.0.1:3000`. A clean start logs no
+  `[effects]` warning; one means a catalog defect (file it, don't ignore it).
 - Playwright MCP: element-addressing arguments take `target` (a snapshot ref
   or a CSS selector) — not `ref`. The first page after browser launch gets
   plain refs like `e56`; later pages get an `fN` prefix (`f4e1`). Copy refs
