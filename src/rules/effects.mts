@@ -56,6 +56,7 @@ const KNOWN_SECONDARY_STATS = new Set<string>([
   "toughness",
   "defense",
   "armor",
+  "bonusArmor",
   "painThreshold",
   "corruptionThreshold",
   "corruptionMax",

@@ -61,6 +61,11 @@ export const SECONDARY_FORMULAS: Record<
     },
     formula: (base) => base,
   },
+  bonusArmor: {
+    defaultPrimary: null,
+    base: () => 0,
+    formula: (base) => base,
+  },
   corruptionMax: {
     defaultPrimary: "resolute",
     base: (char, override) => readPrimary(char, override ?? "resolute"),

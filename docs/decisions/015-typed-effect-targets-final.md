@@ -68,7 +68,7 @@ Example — Polearm-novice grants `+d2` to polearms:
 
 ```jsonc
 {
-  "target":    { "kind": "combat", "field": "bonusDamage" },
+  "target":    { "kind": "combat", "field": "baseDamage" },
   "modifier":  { "type": "addFlat", "value": 2 },
   "appliesTo": [{ "kind": "type", "values": ["polearm"] }]
 }

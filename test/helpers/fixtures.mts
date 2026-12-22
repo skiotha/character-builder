@@ -93,6 +93,7 @@ function makeCharacter(
         toughness: { max: 10, current: 10 },
         defense: 10,
         armor: 0,
+        bonusArmor: 0,
         painThreshold: 5,
         corruptionThreshold: 5,
         corruptionMax: 10,

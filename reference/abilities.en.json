@@ -980,7 +980,7 @@
             "description": "Choose a creature category; every hit against its members deals +d4 more damage.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -1001,7 +1001,7 @@
             "description": "The additional damage against the chosen creature category is now +d6.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -1122,7 +1122,7 @@
             "description": "Knowledge of the human body permanently increases damage with any weapon by +d2.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -1953,7 +1953,7 @@
             "description": "Revolver damage increases to d8, bows and revolvers to d10, and rifles to d12.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -2043,7 +2043,7 @@
             "description": "All attacks against the chosen target deal +d4 more damage.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -2324,7 +2324,7 @@
             "description": "Thrown weapon damage increased to d8.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -2493,7 +2493,7 @@
             "description": "Main-hand weapon damage increases to d10.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -2537,7 +2537,7 @@
             "description": "Main-hand weapon damage increases to d12.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -2575,7 +2575,7 @@
             "description": "Battle heels deal +d2 more damage.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -2703,19 +2703,11 @@
       },
       "adept": {
         "description": "Increases the secondary damage of composite weapon hits.",
+        "summary": "[placeholder]",
         "effects": [
           {
-            "tier": "A",
-            "description": "Secondary damage from composite weapon hits increases to d8.",
-            "target": {
-              "kind": "combat",
-              "field": "bonusDamage"
-            },
-            "modifier": {
-              "type": "addFlat",
-              "value": 2
-            },
-            "appliesTo": [{ "kind": "quality", "values": ["composite"] }]
+            "tier": "C",
+            "description": "Secondary damage from composite weapon hits increases to d8."
           }
         ]
       },
@@ -2785,7 +2777,7 @@
             "description": "Axe attack damage is reduced by -d2.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -2871,7 +2863,7 @@
             "description": "Spears and halberds deal d10, staffs d8, and all long weapons gain +d2 damage.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -3118,7 +3110,7 @@
             "description": "The main-hand weapon can deal up to d10 damage.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -3181,7 +3173,7 @@
             "description": "All melee weapon attacks deal d4 more damage.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -3216,9 +3208,14 @@
           {
             "id": "iron-body-mighty-blow",
             "name": "Mighty Blow",
-            "description": "Once per turn, deal an exceptionally powerful strike that adds d8 damage instead of the normal bonus.",
+            "description": "Once per turn, increase the melee weapon's damage die by another 4 faces (+d8 total from Iron Body).",
             "trigger": "manual",
-            "bonusDamage": 8,
+            "effects": [
+              {
+                "target": { "kind": "combat", "field": "baseDamage" },
+                "modifier": { "type": "addFlat", "value": 4 }
+              }
+            ],
             "appliesTo": [
               {
                 "kind": "type",
@@ -3254,7 +3251,7 @@
             "description": "Heavy two-handed weapons can deal up to d12 damage.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -3318,7 +3315,7 @@
             "description": "One-handed swords in the main hand deal up to d10, short one-handed weapons up to d8.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -3416,7 +3413,7 @@
             "description": "Unarmed attacks deal d6 damage.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -3593,7 +3590,7 @@
             "description": "Berserk deals +d6 more damage with all melee weapons.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",

@@ -11,6 +11,7 @@
   { "id": "toughness", "kind": "secondary", "name": "Toughness", "abbr": "Tgh" },
   { "id": "defense", "kind": "secondary", "name": "Defense", "abbr": "Def" },
   { "id": "armor", "kind": "secondary", "name": "Armor", "abbr": "Arm" },
+  { "id": "bonusArmor", "kind": "secondary", "name": "Bonus Armor", "abbr": "BAr" },
   { "id": "painThreshold", "kind": "secondary", "name": "Pain Threshold", "abbr": "PTh" },
   { "id": "corruptionThreshold", "kind": "secondary", "name": "Corruption Threshold", "abbr": "CTh" },
   { "id": "corruptionMax", "kind": "secondary", "name": "Corruption Max", "abbr": "CMx" },

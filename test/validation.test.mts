@@ -173,6 +173,7 @@ describe("validateCharacterCreation", () => {
           toughness: { max: 10, current: 10 },
           defense: 10,
           armor: 0,
+          bonusArmor: 0,
           painThreshold: 5,
           corruptionThreshold: 5,
           corruptionMax: 10,
@@ -343,6 +344,7 @@ describe("validateCharacterCreation", () => {
     assert.equal(result.success, true);
     const warnFields = result.warnings.map((w) => w.field);
     assert.ok(warnFields.includes("attributes.secondary.defense"));
+    assert.ok(warnFields.includes("attributes.secondary.bonusArmor"));
     assert.ok(warnFields.includes("attributes.secondary.toughness.max"));
     const attrs = result.validatedData!.attributes as {
       secondary?: { defense?: unknown; toughness?: { current?: unknown } };

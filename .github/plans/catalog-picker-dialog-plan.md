@@ -16,7 +16,7 @@ recorded 2026-12-19 (see "Step-2½ decisions"); step 2½ done 2026-12-19.
 Step-3 decisions recorded 2026-12-19 (see "Step-3 decisions"); step 3 is
 split into 3a / 3b / 3c (S3-6) and is still open. Step-3c decisions
 recorded 2026-12-22 (see "Step-3c decisions"): 3c splits into 3c-i – 3c-iv
-and a units step 3d joins it. 3c-i done 2026-12-22; 3d is next. Blocks
+and a units step 3d joins it. 3c-i and 3d done 2026-12-22; 3c-ii is next. Blocks
 [`phase6-chunkI-plan.md`](./phase6-chunkI-plan.md) step 3, which is now a
 pointer here.
 **Owner:** user (design authority + catalog authoring) + agent
@@ -743,8 +743,8 @@ is rewritten (see step 3c below). Gaps found on the way are filed as
   `cunning` Cun, `discreet` Dis, `appealing` App, `quick` Qck, `resolute`
   Res, `vigilant` Vig, `strong` Str. Secondaries (confirmed 2026-12-22):
   `toughness` Tgh, `defense` Def, `armor` Arm, `painThreshold` PTh,
-  `corruptionThreshold` CTh, `corruptionMax` CMx. Add `bonusArmor` BAr
-  alongside the field in 3d. They live in the
+  `corruptionThreshold` CTh, `corruptionMax` CMx, `bonusArmor` BAr
+  (added in 3d). They live in the
   vocabulary catalog, and the authoring guide names the catalog.
 - **S3c-7. Flags.** A flag line uses the effect's own `description` as its
   label for now. A `reference/flags.{en,ru}.json` registry tied to
@@ -824,7 +824,7 @@ Weapon-type names are in `reference/vocabulary.en.json`. `light` is
 | S3-4: the formatter collects every tier up to `tier` and sums | The compact card shows each rank's own effects (S3c-1) | S3-4 amended in place; the merge stays as a helper |
 | S3-6: one plan, three sub-steps (3a – 3c) | 3c carries more than one open design question and the units work | S3-6 amended in place: 3c splits and a units step is added |
 | ADR-016, `done/phase6-chunkF-prereqs-plan.md`: `deep_wounds` adds `+1` to `baseDamage` | The registry authors it on `bonusDamage`, the right field for a flat amount (`baseDamage` is the die) | ADR-016 amended in place (NB-71); the archived plan stays as history |
-| ES "Gameplay loop": damage on a hit is "the weapon's damage plus accumulated bonus damage", one number | Damage and armor are dice with four kinds of change (S3c-8) | Reworded in place; `ES §dice-conventions` added; the authoring guide follows in the units step |
+| ES "Gameplay loop": damage on a hit is "the weapon's damage plus accumulated bonus damage", one number | Damage and armor are dice with four kinds of change (S3c-8) | Reworded in place; `ES §dice-conventions` added; authoring guide updated in 3d |
 | Design plan D16: the trigger keys and `appliesTo` need phrases "assigned to parent step 4" | The phrase table is a 3c deliverable (S3c-9) | Pointer left in D16's follow-up when 3c-iii lands |
 
 ## Open items (settle at the step named)
@@ -1313,12 +1313,14 @@ revisited during planning of their owning steps, not deferred to close-out.
       render as marker lines or are omitted. The formatter ignores a
       non-object `appliesTo` entry and treats `{ kind: "any" }` as no
       condition rather than throwing. Damage and armor lines are derived
-      with their units once step 3d has landed (`+dN` for `baseDamage` and
-      `secondary.armor` growth, `+N` for the flat `bonusDamage`).
+      with their units (`+dN` / `−dN` for `baseDamage` and `secondary.armor`
+      growth, signed numbers for flat `bonusDamage` and `secondary.bonusArmor`).
     - **3c-iii — Action lines.** `summarizeAction(action, names)` as D16
       draws it (`Name (conditions): description`, SA / reaction mark),
       composing the catalog phrases (S3c-9), `isFree`, and weapon-type /
       quality / id predicate wording. Revisit NB-79 before mixed predicates.
+      Mighty Blow's `effects[]` are per-use, not rank passives; its
+      description already includes the extra growth.
     - **3c-iv — Meta lines and assembly.** The Attributes line (`check` ∪
       `setBase` swap targets, abbreviated; implied Resolute on spells), the
       Traditions line, the preview's Equipment line from
@@ -1365,6 +1367,22 @@ revisited during planning of their owning steps, not deferred to close-out.
        browser.
     5. Move NB-71 and NB-72 to `resolved.md`; re-triage NB-73 to
        ⏸️ Deferred (its remainder is NB-77).
+
+    > ✅ **Completed 2026-12-22.** Divergences from the text above:
+    > - Iron Body master clarified with the user: Mighty Blow grows the
+    >   same melee die by another four faces on use (+d8 total). Replaced
+    >   its ignored `bonusDamage: 8` with an action-local `baseDamage`
+    >   effect in both locales, not a separate `damageBonus` die. The
+    >   existing action loader carries it; siblings apply it at play time.
+    > - Lint covers action-local and equipment/quality effects too. Fixed
+    >   Russian `blunt` prose (`−2`, not `−d2`). Russian `bonusArmor`
+    >   uses the English abbreviation fallback per S3c-5.
+    > - The schema drives client validation and the secondary outputs;
+    >   no dedicated validator or weapon-row change was needed. Scoped
+    >   the secondary output layout so labels no longer overlap values.
+    > - At launch reconcile the provisional sibling contracts with the
+    >   extra derived secondary, die vs flat units and per-use effects.
+    >   No migration or schema-version change pre-launch.
 
     **Run order (decided 2026-12-22):** 3c-i → 3d → 3c-ii → 3c-iii →
     3c-iv, so 3c-ii derives the damage and armor lines with units instead
@@ -1528,9 +1546,10 @@ revisited during planning of their owning steps, not deferred to close-out.
 - Per-step in-browser gates above (Playwright MCP per the
   **ui-browser-verify** rule); prepend the UTF-8 console line before node
   commands in PowerShell.
-- Server behaviour changes only in step 1 (defaults, derived traditions,
-  validator removal) and step 3a (the `unspent ≤ total` ceiling, S2½-2) in
-  the current outline. Reassess that boundary if
+- Server behaviour changes in step 1 (defaults, derived traditions,
+  validator removal), step 3a (the `unspent ≤ total` ceiling, S2½-2),
+  3c-i (vocabulary endpoint) and 3d (damage and armor units).
+  Reassess that boundary if
   the concurrency or creation-guard decisions need more;
   data-contracts / schema-serializer tests confirm the learned-entry wire
   shapes remain unchanged.
@@ -1580,7 +1599,7 @@ empty list is fine — state it explicitly.
     - [ ] Step 3c-ii — Effect and rank lines
     - [ ] Step 3c-iii — Action lines
     - [ ] Step 3c-iv — Meta lines and assembly
-  - [ ] Step 3d — Damage and armor units _(runs after 3c-i, before 3c-ii)_
+  - [x] Step 3d — Damage and armor units _(2026-12-22; after 3c-i, before 3c-ii)_
 - [ ] Step 4 — Traits picker (view mode)
 - [ ] Step 5 — Talents picker (view mode)
 - [ ] Step 6 — Creation mode (shared staged draft)

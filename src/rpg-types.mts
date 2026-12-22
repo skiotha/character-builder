@@ -21,7 +21,10 @@ export interface Toughness {
 export interface SecondaryAttributes {
   toughness: Toughness;
   defense: number;
+  /** Protection die faces after growth; zero means no die. */
   armor: number;
+  /** Flat modifier to the protection roll (ES §dice-conventions). */
+  bonusArmor: number;
   painThreshold: number;
   corruptionThreshold: number;
   corruptionMax: number;
@@ -99,7 +102,9 @@ export interface RawEffect {
 export type SecondaryAttributeName = keyof SecondaryAttributes;
 
 // `CombatSlotField` enumerates the *numeric / scalar* per-slot fields a
-// `combat`-targeted effect may address. Per-slot `qualities` and `flags`
+// `combat`-targeted effect may address. `baseDamage` counts die faces
+// after growth; `bonusDamage` is flat on the roll (ES §dice-conventions).
+// Per-slot `qualities` and `flags`
 // are set-membership; effects mutate them via `weaponQuality` /
 // `flag` targets (with `appliesTo` narrowing the slot), not via a
 // dedicated `combat` field. See ADR-015 §3a.
@@ -248,7 +253,7 @@ export interface Action {
   attackAttribute?: PrimaryAttributeName;
   damage?: number;
   /**
-   * Per-weapon damage bonus added on top of the carrying slot's base
+   * Faces of a separate die rolled in addition to the carrying slot's
    * damage (Backstab pattern; ADR-014 §inheritance-fields). Requires
    * `appliesTo` to scope which weapons the bonus applies to.
    *
@@ -285,6 +290,7 @@ export interface Action {
    * anything other than `trigger: "manual"`.
    */
   isFree?: boolean;
+  /** Per-use effects; never folded into the passive slot (ES §actions-declarative). */
   effects?: ResolvedEffect[];
 }
 

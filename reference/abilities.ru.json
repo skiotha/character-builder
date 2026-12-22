@@ -1000,7 +1000,7 @@
             "description": "Каждый удар по представителям одной категории существ наносит на +d4 больше урона.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -1021,7 +1021,7 @@
             "description": "Дополнительный урон по выбранной категории существ теперь равен +d6.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -1148,7 +1148,7 @@
             "description": "Знание человеческого тела повышает урон любым оружием на +d2.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -1985,7 +1985,7 @@
             "description": "Урон револьверов увеличивается до d8, луков и револьверов -- до d10, а ружей -- до d12.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -2075,7 +2075,7 @@
             "description": "Все атаки по выбранной цели наносят на +d4 больше урона.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -2363,7 +2363,7 @@
             "description": "Урон от метательного оружия увеличен до d8.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -2532,7 +2532,7 @@
             "description": "Урон оружием в основной руке увеличивается до d10.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -2576,7 +2576,7 @@
             "description": "Урон основной рукой увеличивается до d12.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -2614,7 +2614,7 @@
             "description": "Боевые каблуки наносят на +d2 больше урона.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -2741,19 +2741,11 @@
       },
       "adept": {
         "description": "Повышает вторичный урон от попаданий составным оружием.",
+        "summary": "[placeholder]",
         "effects": [
           {
-            "tier": "A",
-            "description": "Вторичный урон от попадания составным оружием увеличивается до d8.",
-            "target": {
-              "kind": "combat",
-              "field": "bonusDamage"
-            },
-            "modifier": {
-              "type": "addFlat",
-              "value": 2
-            },
-            "appliesTo": [{ "kind": "quality", "values": ["composite"] }]
+            "tier": "C",
+            "description": "Вторичный урон от попадания составным оружием увеличивается до d8."
           }
         ]
       },
@@ -2823,7 +2815,7 @@
             "description": "Урон топора уменьшается на -d2.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -2908,7 +2900,7 @@
             "description": "Копья и алебарды наносят d10, посохи -- d8, а все длинное оружие увеличивает урон на +d2.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -3162,7 +3154,7 @@
             "description": "Оружие в главной руке может наносить до d10 урона.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -3225,7 +3217,7 @@
             "description": "Все атаки оружием ближнего боя наносят на d4 больше урона.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -3260,9 +3252,14 @@
           {
             "id": "iron-body-mighty-blow",
             "name": "Мощный Удар",
-            "description": "Раз в ход мастер может нанести особенно мощный удар, добавляющий d8 урона к обычной атаке.",
+            "description": "Раз в ход мастер может увеличить кость урона оружия ближнего боя ещё на 4 грани (суммарно +d8 от способности).",
             "trigger": "manual",
-            "bonusDamage": 8,
+            "effects": [
+              {
+                "target": { "kind": "combat", "field": "baseDamage" },
+                "modifier": { "type": "addFlat", "value": 4 }
+              }
+            ],
             "appliesTo": [
               {
                 "kind": "type",
@@ -3298,7 +3295,7 @@
             "description": "Тяжелое двуручное оружие может наносить до d12 урона.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -3362,7 +3359,7 @@
             "description": "Одноручные мечи в основной руке наносят до d10 урона, а одноручное короткое оружие -- до d8.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -3460,7 +3457,7 @@
             "description": "Невооруженные атаки наносят d6 урона.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",
@@ -3637,7 +3634,7 @@
             "description": "Злость позволяет наносить на +d6 больше урона в ближнем бою.",
             "target": {
               "kind": "combat",
-              "field": "bonusDamage"
+              "field": "baseDamage"
             },
             "modifier": {
               "type": "addFlat",

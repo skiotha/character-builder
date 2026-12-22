@@ -737,7 +737,7 @@ describe("PATCH /api/v1/characters/:id", () => {
   it("equips a plug whose contribution flows only through its qualities", async () => {
     // Plug `.armor` is never read by the engine (ES §secondaries); a
     // `fortified` + `hampering_2` plug must still show up as
-    // secondary.armor +1 / defense −2 via registry effects.
+    // secondary.bonusArmor +1 / defense −2 via registry effects.
     const char = await createTestCharacter(
       { characterName: "Plugara" },
       "player-plug-slot",
@@ -755,7 +755,9 @@ describe("PATCH /api/v1/characters/:id", () => {
       });
     interface PatchBody {
       character: {
-        attributes: { secondary: { armor: number; defense: number } };
+        attributes: {
+          secondary: { armor: number; bonusArmor: number; defense: number };
+        };
         equipment: {
           armor: {
             plug: { id: string; qualitiesEffective?: string[] } | null;
@@ -770,6 +772,7 @@ describe("PATCH /api/v1/characters/:id", () => {
       })
     ).json()) as PatchBody["character"];
     const baseArmor = before.attributes.secondary.armor;
+    assert.equal(before.attributes.secondary.bonusArmor, 0);
     const baseDefense = before.attributes.secondary.defense;
 
     let res = await patch({
@@ -780,7 +783,8 @@ describe("PATCH /api/v1/characters/:id", () => {
     });
     assert.equal(res.status, 200, await res.clone().text());
     let body = (await res.json()) as PatchBody;
-    assert.equal(body.character.attributes.secondary.armor, baseArmor + 1);
+    assert.equal(body.character.attributes.secondary.armor, baseArmor);
+    assert.equal(body.character.attributes.secondary.bonusArmor, 1);
     assert.equal(body.character.attributes.secondary.defense, baseDefense - 2);
     assert.deepEqual(body.character.equipment.armor.plug?.qualitiesEffective, [
       "hampering_2",
@@ -793,6 +797,7 @@ describe("PATCH /api/v1/characters/:id", () => {
     body = (await res.json()) as PatchBody;
     assert.equal(body.character.equipment.armor.plug, null);
     assert.equal(body.character.attributes.secondary.armor, baseArmor);
+    assert.equal(body.character.attributes.secondary.bonusArmor, 0);
     assert.equal(body.character.attributes.secondary.defense, baseDefense);
   });
 });

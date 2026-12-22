@@ -133,7 +133,7 @@
     "description": "Fortified armor is thicker and more sturdy than other representatives of its type, providing a +1 modifier to all Armor checks.",
     "effects": [
       {
-        "target": { "kind": "secondary", "stat": "armor" },
+        "target": { "kind": "secondary", "stat": "bonusArmor" },
         "modifier": { "type": "addFlat", "value": 1 }
       }
     ]

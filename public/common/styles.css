@@ -1110,6 +1110,15 @@
 
       div.input {
         max-inline-size: 5.125rem;
+
+        &:has(> output) {
+          block-size: auto;
+
+          label {
+            transform: none;
+            cursor: default;
+          }
+        }
       }
     }
 

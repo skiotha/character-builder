@@ -101,7 +101,7 @@ For clarity, the exported object should contain exactly:
     "primaryEffective": { /* same eight keys — server-derived, may exceed 15 */ },
     "secondary":        { "toughness": { "max", "current" },
                           "painThreshold", "corruptionThreshold", "defense",
-                          "armor", "corruptionMax" }
+                          "armor", "bonusArmor", "corruptionMax" }
   },
 
   "traits":          [],

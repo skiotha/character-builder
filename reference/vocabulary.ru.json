@@ -11,6 +11,7 @@
   { "id": "toughness", "kind": "secondary", "name": "Выживаемость" },
   { "id": "defense", "kind": "secondary", "name": "Защита" },
   { "id": "armor", "kind": "secondary", "name": "Броня" },
+  { "id": "bonusArmor", "kind": "secondary", "name": "Бонус к Броне" },
   { "id": "painThreshold", "kind": "secondary", "name": "Болевой Порог" },
   { "id": "corruptionThreshold", "kind": "secondary", "name": "Порог Порочности" },
   { "id": "corruptionMax", "kind": "secondary", "name": "Предел Порочности" },

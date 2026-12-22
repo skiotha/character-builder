@@ -109,8 +109,7 @@ when the designer changes the loop.*
 
 ### ES §secondaries — derived secondary attributes
 
-- **Rule.** Six secondaries derive from primaries (or equipment), each with
-  a default source:
+- **Rule.** Seven secondaries have these starting values before effects:
 
   | Secondary | Default source | Formula |
   | --- | --- | --- |
@@ -119,7 +118,8 @@ when the designer changes the loop.*
   | `corruptionThreshold` | `resolute` | `ceil(resolute / 2)` |
   | `corruptionMax` | `resolute` | `resolute` |
   | `defense` | `quick` | `quick` |
-  | `armor` | — (equipment) | body armor value |
+  | `armor` | — (equipment) | body armor die faces, or 0 |
+  | `bonusArmor` | — | 0 (flat modifier to the roll) |
 
   The `armor` base reads **only** `equipment.armor.body.armor`; the plug
   piece's own `armor` field is never read. A plug contributes to `armor`
@@ -360,8 +360,7 @@ when the designer changes the loop.*
   them as distinct:
   1. **Flat on the result** — a number added after the roll (5 becomes 6).
      Rare in damage: the `deep_wounds` (+1) and `blunt` (−2) qualities are
-     the known cases; `fortified` ("+1 modifier to all Armor checks") reads
-     the same way.
+     the known cases; `fortified` adds +1 to the armor roll.
   2. **Die growth** — the die itself changes (d8 becomes d10); this is the
      common ability effect, and growth from several sources is cumulative
      and additive in faces (d6 +d4 +d2 = d12; d8 +d4 +d2 = d14). Weapon
@@ -378,33 +377,22 @@ when the designer changes the loop.*
      action's own `damage` is its die (ES §actions-declarative).
 
   Armor is a die and follows the same conventions. **Authoring marks the
-  kind in the prose:** `+dN` is growth by N faces, a bare `+N` is flat.
+  kind in passive prose:** `+dN` is growth by N faces, a bare `+N` is flat.
   Each effect must say plainly which one it is — the player chooses a build
   by it. Procedures that change *how* dice are rolled (`massive`: roll
   twice, keep the higher; `blessed` and `flaming`: conditional dice) are
   Tier C (ES §tier-abc).
-- **Engine.** **Fields hold the units; the catalog does not follow yet.**
-  A slot's `baseDamage` starts as the weapon's die faces, so growth is an
-  `addFlat` on it (d8 +2 = d10, faces add across sources); `bonusDamage`
-  starts at 0 and is the flat amount on the result. `secondary.armor`
-  starts as the body piece's die faces and already behaves as growth.
-  Nothing in the engine or the types says so, and the catalog breaks the
-  convention: no trait effect targets `baseDamage`, all 18 growth effects
-  sit on `bonusDamage` (NB-72), and `armor` has no flat field, so
-  `fortified`'s flat +1 is added to the die as a face (NB-71). Growth
-  of an action's own die (the composite reaction) has no field (NB-73), and
-  quality-level reactions are not engine objects (NB-77).
-- **Agreed direction.** Keep the two damage fields, retarget the growth
-  effects to `baseDamage`, add `bonusArmor` as the flat armor amount
-  (`armor` stays the die; renaming it to `baseArmor` is deferred, NB-78),
-  and keep the composite adept's growth prose-only until quality reactions
-  become real reactions (NB-77), all in step 3d of
-  [catalog-picker-dialog-plan.md](../.github/plans/catalog-picker-dialog-plan.md).
-  Until then derived display lines for these effects are described, never
-  computed from the number.
-- **Where.** `buildSlot` / `applySlotPhases` in `src/rules/derived.mts`;
-  gaps **NB-71**, **NB-72**, **NB-73**, **NB-74** (deferred), **NB-76**,
-  **NB-77** (deferred), **NB-78** (deferred).
+- **Engine.** `addFlat` adds in the target's units. A slot's `baseDamage`
+  and `secondary.armor` count die faces after growth, starting from the
+  weapon and body piece respectively. `bonusDamage` and `secondary.bonusArmor`
+  start at 0 and modify the roll result. A d4 body piece with Soldier
+  novice and a `fortified` plug gives d6 + 1, not d7.
+  Composite Mastery adept grows the **reaction's own** die, not the
+  weapon's; it stays Tier C until quality reactions can be rewritten by id.
+- **Where.** `buildSlot` / `applySlotPhases` in `src/rules/derived.mts`,
+  `SECONDARY_FORMULAS` in `src/rules/attributes.mts`, ability and quality
+  catalogs. Deferred: **NB-73** / **NB-77** (quality reactions), **NB-74**
+  (passive extra dice), **NB-76** (procedures), **NB-78** (armor naming).
 
 ---
 
@@ -419,7 +407,10 @@ when the designer changes the loop.*
   actions are **declarative pass-through**: `damageBonus`, `ignoresArmor`,
   `inflicts`, `isFree`, `appliesTo` reach siblings verbatim and the engine
   never inlines weapon stats. Siblings resolve them against the live
-  carried weapon at play time. `isFree` is valid on `manual` triggers only.
+  carried weapon at play time. An action's `effects[]` apply only on use:
+  Iron Body adept grows a melee die by four faces; Mighty Blow grows
+  that live die by four more for one attack (d8 → d12 → d16), not a
+  separate `damageBonus` die. `isFree` is valid on `manual` triggers only.
   A higher tier re-declaring the same `Action.id` **rewrites** the
   lower-tier version; different ids coexist. Only traits contribute actions
   today (talents and equipment do not).

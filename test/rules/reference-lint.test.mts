@@ -443,6 +443,20 @@ export function checkAppliesTo(entry: unknown, where: string): string[] {
   return errors;
 }
 
+/** Qualities often put the prose on the entry rather than the effect. */
+function checkDamageUnits(raw: unknown, where: string, description?: unknown): string[] {
+  const effect = asRecord(raw);
+  const target = asRecord(effect.target);
+  const prose = effect.description ?? description;
+  if (
+    target.kind === "combat" && target.field === "bonusDamage" &&
+    typeof prose === "string" && /\bd\d+\b/i.test(prose)
+  ) {
+    return [`${where}: bonusDamage is flat; use baseDamage for die growth (ES §dice-conventions)`];
+  }
+  return [];
+}
+
 describe("reference-lint", () => {
   for (const locale of LOCALES) {
     it(`${locale}: catalog is well-formed and cross-references resolve`, async () => {
@@ -536,7 +550,7 @@ describe("reference-lint", () => {
         }
       };
 
-      const checkEffect = (raw: unknown, where: string): void => {
+      const checkEffect = (raw: unknown, where: string, description?: unknown): void => {
         try {
           deserializeEffect(raw as never, where);
         } catch (err) {
@@ -545,6 +559,7 @@ describe("reference-lint", () => {
         const effect = asRecord(raw);
         checkPredicates(effect.appliesTo, where);
         errors.push(...checkAppliesTo(effect, where));
+        errors.push(...checkDamageUnits(effect, where, description));
         const target = asRecord(effect.target);
         if (
           (target.kind === "weaponQuality" || target.kind === "armorQuality") &&
@@ -577,6 +592,9 @@ describe("reference-lint", () => {
         }
         checkPredicates(asRecord(raw).appliesTo, where);
         errors.push(...checkAppliesTo(raw, where));
+        asArray(asRecord(raw).effects).forEach((e, i) =>
+          checkEffect(e, `${where}.effects[${i}]`),
+        );
       };
 
       // Traits (abilities + spells): per-tier effects + actions.
@@ -606,11 +624,11 @@ describe("reference-lint", () => {
         }
       }
 
-      // Talents (boons + sins) and rituals: top-level effects only.
-      for (const topic of [...TALENT_TOPICS, "rituals"] as const) {
+      // Top-level effects, including the registry's flat weapon modifiers.
+      for (const topic of [...TALENT_TOPICS, "rituals", "qualities", "weapons", "armor"] as const) {
         for (const entry of files[topic]!) {
           asArray(entry.effects).forEach((e, i) =>
-            checkEffect(e, `${topic}/${entry.id}.effects[${i}]`),
+            checkEffect(e, `${topic}/${entry.id}.effects[${i}]`, entry.description),
           );
         }
       }
@@ -840,6 +858,15 @@ describe("checkPickerMetadata", () => {
     });
     // Not an array; bad kind; unknown id; bad count + unknown key; duplicate.
     assert.equal(errors.length, 6, errors.join("\n"));
+  });
+});
+
+describe("checkDamageUnits", () => {
+  it("rejects die notation on a flat modifier, including prose on the quality", () => {
+    const target = { kind: "combat", field: "bonusDamage" };
+    assert.equal(checkDamageUnits({ target, description: "+d4" }, "trait").length, 1);
+    assert.equal(checkDamageUnits({ target }, "quality", "−d2").length, 1);
+    assert.deepEqual(checkDamageUnits({ target, description: "+1" }, "quality"), []);
   });
 });
 

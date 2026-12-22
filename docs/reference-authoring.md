@@ -356,7 +356,7 @@ names here: use the weapon, armor, quality and tradition ability entries.
 
 The eight `EffectTarget` kinds and worked examples are in §9.
 
-### Tier-A worked example — flat secondary bonus
+### Tier-A worked example — flat damage bonus
 
 > "Iron Fist (novice): +2 to attacks with unarmed strikes." Encoded as a
 > per-slot combat bonus restricted to the natural weapon.
@@ -624,7 +624,7 @@ would consume.)
   "name": "Two-Handed Sword",               // localized
   "description": "Optional flavour text.",   // localized, optional
   "type": "heavy",                          // weapon type — see "Canonical vocabularies" in data-contracts.md
-  "damage": 10,
+  "damage": 10,                             // die faces before growth (d10)
   "cost": 50,                               // display-only; engine ignores. Sibling apps may surface it.
   "qualities": ["precise", "versatile"],    // every id must resolve in qualities.{en,ru}.json
   "effects": []                             // bespoke one-offs ONLY (§6.1)
@@ -639,7 +639,7 @@ would consume.)
   "name": "Embroidered Silk",
   "description": "Optional flavour text.",   // localized, optional
   "slot": "body" | "plug",
-  "armor": 4,                                // mitigation — feeds secondary.armor (body only; see below)
+  "armor": 4,                                // die faces before growth (body only; see below)
   "cost": 10,                                // display-only; engine ignores.
   "qualities": ["hampering", "flexible"],    // every id must resolve in qualities.{en,ru}.json
   "effects": []                              // bespoke one-offs ONLY (§6.1)
@@ -649,7 +649,7 @@ would consume.)
 **Plug pieces carry no native mitigation.** The engine reads `armor`
 only from the `body` piece (`ES §secondaries`); author `armor: 0` on
 every `slot: "plug"` entry and express its whole contribution through
-`qualities` (e.g. `fortified` → `secondary.armor +1`, `hampering_N` →
+`qualities` (e.g. `fortified` → `secondary.bonusArmor +1`, `hampering_N` →
 `defense −N`). The current `plug_test_*` entries are placeholders until
 the plug catalog is authored (see `docs/roadmap.md`).
 
@@ -681,7 +681,7 @@ contribution from `qualities[]` flows through the registry.
   "description": "+1 to wearer's armor.",   // localized
   "effects": [                              // ResolvedEffect[]; IDENTICAL across en/ru
     {
-      "target":   { "kind": "secondary", "stat": "armor" },
+      "target":   { "kind": "secondary", "stat": "bonusArmor" },
       "modifier": { "type": "addFlat", "value": 1 }
     }
   ]
@@ -718,7 +718,7 @@ contribution from `qualities[]` flows through the registry.
   "description": "+1 to wearer's armor.",
   "effects": [
     {
-      "target":   { "kind": "secondary", "stat": "armor" },
+      "target":   { "kind": "secondary", "stat": "bonusArmor" },
       "modifier": { "type": "addFlat", "value": 1 }
     }
   ]
@@ -847,7 +847,7 @@ attributes are character-level, not slot-level.
 
 ```jsonc
 { "kind": "secondary", "stat": "armor" }
-// stat ∈ { "toughness", "defense", "armor", "painThreshold", "corruptionThreshold", "corruptionMax" }
+// stat ∈ { "toughness", "defense", "armor", "bonusArmor", "painThreshold", "corruptionThreshold", "corruptionMax" }
 ```
 
 Modifier verbs: `addFlat` | `multiply` | `cap`. Not `setBase`, not `remove`.
@@ -855,6 +855,9 @@ Modifier verbs: `addFlat` | `multiply` | `cap`. Not `setBase`, not `remove`.
 (a weapon-conditional predicate is the one legitimate use; the engine skips
 such an effect and the predicate rides to siblings, NB-34, §10). Use
 `condition` (§10.5) to gate it at character level.
+
+For armor, `addFlat` on `armor` grows the die (`+d2`: d4 → d6);
+on `bonusArmor` it changes the roll result (`+1`: d4 + 1).
 
 > **Toughness writes to `.max`.** `secondary.toughness` is the only
 > secondary stat with a `{ max, current }` shape. `addFlat` / `multiply`
@@ -875,6 +878,12 @@ such an effect and the predicate rides to siblings, NB-34, §10). Use
   (`"accurate"`, `"cunning"`, `"discreet"`, `"appealing"`, `"quick"`,
   `"resolute"`, `"vigilant"`, `"strong"`).
 - `baseDamage` / `bonusDamage`: `addFlat` | `multiply` | `cap`. Not `setBase`.
+
+**Units (ES §dice-conventions).** Passive `+dN` or `−dN` changes the
+weapon die by N faces: target `baseDamage` with signed `addFlat`.
+Growth stacks (d8 +d4 +d2 → d14). A bare `+N` or `−N` modifies the
+roll result: target `bonusDamage` instead. Lint rejects `dN` prose
+on `bonusDamage`. Neither field adds a separate die.
 
 `appliesTo: WeaponPredicate[]` is required when the effect should only
 fire for some weapons; omit (or use `[{ kind: "any" }]`) for "every slot".
@@ -964,8 +973,8 @@ Worked example — *Tactics-novice* (shifts initiative to Cunning):
 
 The engine derives **static character state** (attributes, secondary stats,
 per-slot combat values, the set of active flags and weapon/armor qualities).
-It does **not** roll dice and it does **not** model "+N to a roll result"
-modifiers — those are sibling concerns (Discord bot, WoW addon).
+It does **not** roll dice. It derives flat damage and protection modifiers
+(`bonusDamage`, `bonusArmor`), but not bonuses to d20 attack rolls.
 
 Two recurring catalog patterns belong on the sibling side:
 
@@ -974,8 +983,8 @@ Two recurring catalog patterns belong on the sibling side:
 | `precise` weapon quality (+1 to attack roll **result**, not die size) | Quality registry entry has empty `effects[]`; the id appears in `weapon.qualities[]`. | Add +1 to the attack roll result when the carried weapon has the `precise` quality. |
 | `advantage` flag (+2 to attack roll result; sometimes weapon-scoped) | Effect with `target.kind: "flag"`, `name: "advantage"`, optional `appliesTo` predicate. Engine adds `"advantage"` to the flag set; `appliesTo` is preserved verbatim. | Add +2 to the attack roll result when `"advantage"` is in the flag set. If the originating effect carried an `appliesTo` predicate, narrow that bonus to matching weapons only. |
 
-**Rule of thumb:** if the modifier changes a *die roll's result* (not the
-die size, base damage, bonus damage, or attack attribute), encode it as
+**Rule of thumb:** if the modifier changes a *d20 attack roll's result*
+(not the attack attribute), encode it as
 either an empty-effects quality (for weapon-bound modifiers) or as a
 `flag` target with optional `appliesTo` (for character-bound, possibly
 weapon-scoped modifiers). Document the magnitude in the entry's
@@ -1069,7 +1078,7 @@ If `condition` is omitted or `[]`, the effect always fires.
 
 ### Worked example — *Combat Oils Novice*
 
-> Adds +4 armor, but only when at least one equipped piece is oiled.
+> Adds +d4 armor, but only when at least one equipped piece is oiled.
 
 ```jsonc
 {
@@ -1125,7 +1134,7 @@ ADR-014 says these are derived collections distinguished by
           "trigger": "manual",
           "damage": 4,                       // optional — bespoke override; omit to inherit from carrying weapon
           "attackAttribute": "strong",       // optional — bespoke override; omit to inherit
-          "damageBonus": 4,                  // optional — flat bonus on top of inherited base (Backstab pattern)
+          "damageBonus": 4,                  // optional — roll an extra d4 (Backstab pattern)
           "ignoresArmor": true,              // optional, manual only — bypasses target armor
           "inflicts": ["bleeding"],          // optional — status ids from reference/statuses.{en,ru}.json
           "isFree": true,                    // optional, manual only — does not consume the action economy
@@ -1156,14 +1165,22 @@ edit the other fields:
 `attackAttribute` when the action should fire with the carrying weapon's
 own values (Backstab, Stab, off-hand strikes). Set them only for bespoke
 actions that don't care which weapon you carry (Cheap Shot, magic attacks).
-Use `damageBonus` for the Backstab pattern (inherit base, add a flat
-bonus); the reference-lint requires a non-empty `appliesTo` whenever
+Use `damageBonus` for the Backstab pattern (inherit base, roll an extra
+die); the reference-lint requires a non-empty `appliesTo` whenever
 `damageBonus` is present to scope which slots earn the bonus. **The engine
 does not resolve these fields** — it carries `damage`, `attackAttribute`,
 `damageBonus`, `ignoresArmor`, and `appliesTo` to sibling apps verbatim,
 and the sibling resolves the omitted values against the **live** carried
 weapon at play time (weapon swaps are sibling-side, so any value inlined at
 save time would go stale).
+
+**Per-use growth.** To grow the live die for one strike, put an effect
+inside the **action's** `effects[]`, not the rank's passive list. Mighty
+Blow carries `{ "target": { "kind": "combat", "field": "baseDamage" },
+"modifier": { "type": "addFlat", "value": 4 } }`. Its `appliesTo` on the
+action selects melee weapons. The adept's +d4 is already in the slot;
+another four faces give +d8 total for that strike. This is neither an
+extra die (`damageBonus`) nor a replacement die (`damage`).
 
 **Status infliction.** `inflicts[]` declares what statuses
 the action applies to its **target** on a successful hit. Values must

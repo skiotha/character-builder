@@ -115,7 +115,7 @@ were ironed out or register a new bug.
   one PATCH carrying only that slot path with the projected piece
   (`id` / `name` / `armor` / `qualities`); `""` ("— none —") PATCHes
   `null`. Body `light_armor`: `armor` 0→4, `defense` −2. Plug
-  `plug_test_fortified` with body empty: `armor` 1 (via `fortified`),
+  `plug_test_fortified` with body empty: `armor` 0, `bonusArmor` 1,
   `defense` −2 — plug `.armor` is never read. Expect one `render` on both
   `nagara-armor-slot` hosts plus the eight `nagara-equipment-list` hosts,
   none on `nagara-weapon-slots`, none on the SSE echo. Avoid `flexible`
@@ -143,7 +143,7 @@ the form works, but the API is faster for a test fixture:
 1. `POST /api/v1/characters` with header `x-player-id: <token>` and the
    **full** required payload: `characterName`, `background.{race,age}`,
    the eight `attributes.primary.*` (sum 80), `attributes.secondary`
-   (`toughness.{max,current}`, `defense`, `armor`, `painThreshold`,
+   (`toughness.{max,current}`, `defense`, `armor`, `bonusArmor`, `painThreshold`,
    `corruptionThreshold`, `corruptionMax`), `experience.{total,unspent}`,
    `corruption.{permanent,temporary}`, `equipment.money`. Any omission is a
    400 with `REQUIRED` details — the form fills these silently, the API

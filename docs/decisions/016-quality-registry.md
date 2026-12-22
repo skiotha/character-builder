@@ -14,12 +14,11 @@
 > `combat.bonusDamage`, so they now say so. That is the right field for a
 > flat amount on the result: `baseDamage` holds the weapon's die faces and
 > `bonusDamage` the flat modifier (ES §dice-conventions). The `fortified`
-> example is the open case: its `+1` is a flat armor amount, but
-> `secondary.armor` is the armor die's faces, so it moves to a new flat
-> `bonusArmor` secondary (NB-71).
+> example likewise uses `secondary.bonusArmor` for the flat +1, leaving
+> `secondary.armor` for the armor die's faces (NB-71).
 
 Most weapon and armor qualities in the Nagara catalog map to a small fixed effect:
-`fortified` adds `+1` to the wearer's `secondary.armor`; `deep_wounds` adds `+1` to a
+`fortified` adds `+1` to the wearer's `secondary.bonusArmor`; `deep_wounds` adds `+1` to a
 weapon's `bonusDamage`; `flexible` toggles a flag; and so on. As the engine's per-slot
 fanout crystallized and ADR-015 locked the effect vocabulary, two authoring
 problems became unavoidable:
@@ -60,7 +59,7 @@ mechanical effects:
   "description": "+1 to wearer's armor.",
   "effects": [
     {
-      "target": { "kind": "secondary", "stat": "armor" },
+      "target": { "kind": "secondary", "stat": "bonusArmor" },
       "modifier": { "type": "addFlat", "value": 1 }
     }
   ]

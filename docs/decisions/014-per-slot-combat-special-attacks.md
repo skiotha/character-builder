@@ -45,8 +45,8 @@ Each `Slot` references a weapon by index into `equipment.weapons[]`:
 interface Slot {
   weaponIndex: number;            // index into equipment.weapons[]
   attackAttribute: PrimaryName;   // derived
-  baseDamage: number;             // derived
-  bonusDamage: number;            // derived (additive across all sources)
+  baseDamage: number;             // derived die faces after growth
+  bonusDamage: number;            // flat modifier to the roll
   qualities: string[];            // derived (weapon's qualities + grants − removals)
   flags: EffectFlag[];            // derived (per-slot flag set)
 }
@@ -97,8 +97,9 @@ type Reaction      = Action & { trigger: Exclude<TriggerKind, "manual"> };
 > **Declarative action fields (added 2026-05-19).**
 > `Action` gained five optional declarative fields:
 >
-> - `damageBonus?: number` — flat bonus added on top of the carrying
->   slot's inherited base damage (Backstab pattern). Requires non-empty
+> - `damageBonus?: number` — faces of an extra die rolled alongside the
+>   inherited damage (Backstab; clarified 2026-12-22, ES §dice-conventions).
+>   Requires non-empty
 >   `appliesTo` to scope which slots the bonus fires on.
 > - `ignoresArmor?: boolean` — bypasses target armor. `manual` triggers
 >   only.
@@ -166,7 +167,7 @@ A character with `{ id, tier: "master" }` collects effects, special attacks, and
 
 The engine has no mechanism to cancel an effect granted by a lower tier. This forces a clean authoring discipline:
 
-- *Berserk-novice's* "Defense cap 5 during rage" is **re-tiered as Tier C narrative.** Rage is a temporary toggle anyway, not a permanent character modification; sibling apps can apply the cap when rage is active. *Berserk-novice's* `+d6` melee `bonusDamage` stays Tier A.
+- *Berserk-novice's* "Defense cap 5 during rage" is **re-tiered as Tier C narrative.** Rage is a temporary toggle anyway, not a permanent character modification; sibling apps can apply the cap when rage is active. *Berserk-novice's* `+d6` melee `baseDamage` growth stays Tier A.
 - This eliminates the only known cancellation case in the catalog and keeps the engine purely additive.
 
 ### 8. Own-slot invariants

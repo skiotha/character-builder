@@ -39,6 +39,7 @@ const DEFAULT_CHARACTER = {
       corruptionThreshold: 5,
       defense: 5,
       armor: 0,
+      bonusArmor: 0,
       corruptionMax: 10,
     },
   },

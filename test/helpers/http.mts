@@ -57,14 +57,14 @@ async function startTestServer(tempDir: TempDir): Promise<TestServer> {
   );
   // Two armor qualities carry their real registry effects so the plug path
   // (mitigation flows only through qualities, ES §secondaries) is
-  // observable end-to-end: `fortified` → secondary.armor +1,
+  // observable end-to-end: `fortified` → secondary.bonusArmor +1,
   // `hampering_2` → secondary.defense −2.
   qualitySeed.push(
     {
       id: "fortified",
       effects: [
         {
-          target: { kind: "secondary", stat: "armor" },
+          target: { kind: "secondary", stat: "bonusArmor" },
           modifier: { type: "addFlat", value: 1 },
         },
       ],

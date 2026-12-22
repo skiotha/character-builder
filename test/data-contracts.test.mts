@@ -74,11 +74,12 @@ describe("attributes contract", () => {
     }
   });
 
-  it("secondary has all 6 derived stats", () => {
+  it("secondary has all derived stats", () => {
     const expected = [
       "toughness",
       "defense",
       "armor",
+      "bonusArmor",
       "painThreshold",
       "corruptionThreshold",
       "corruptionMax",

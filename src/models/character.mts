@@ -448,6 +448,22 @@ export const CHARACTER_SCHEMA: Record<
         },
       },
 
+      bonusArmor: {
+        type: "number",
+        required: true,
+        default: 0,
+        derived: true,
+        serverControlled: true,
+        permissions: perm_default,
+        error: "Bonus armor value is incorrect for this character",
+        ui: {
+          section: "attributes.secondary",
+          label: "Bonus Armor",
+          order: 5,
+          displayAs: "readonly",
+        },
+      },
+
       painThreshold: {
         type: "number",
         required: true,
@@ -459,7 +475,7 @@ export const CHARACTER_SCHEMA: Record<
           section: "attributes.secondary",
           label: "Pain Threshold",
           placeholder: "10",
-          order: 5,
+          order: 6,
           displayAs: "readonly",
         },
       },
@@ -475,7 +491,7 @@ export const CHARACTER_SCHEMA: Record<
           section: "attributes.secondary",
           label: "Corruption Threshold",
           placeholder: "10",
-          order: 6,
+          order: 7,
           displayAs: "readonly",
         },
       },
@@ -490,7 +506,7 @@ export const CHARACTER_SCHEMA: Record<
         ui: {
           section: "attributes.secondary",
           label: "Corruption Max",
-          order: 7,
+          order: 8,
           displayAs: "readonly",
         },
       },

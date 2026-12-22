@@ -10,7 +10,8 @@ import {
 
 import { makeTypedCharacter } from "../helpers/fixtures.mts";
 
-import type { ArmorPiece, LearnedTrait } from "../../src/rpg-types.mts";
+import type { ArmorPiece, Character, LearnedTrait } from "../../src/rpg-types.mts";
+import type { Registry } from "../../src/rules/registry-types.mts";
 
 // ── loadRegistry over the real reference catalog ───────────────────
 //
@@ -127,6 +128,59 @@ describe("loadRegistry (real reference data)", () => {
 // ── Real catalog effects through recalculate ───────────────────────
 
 describe("real catalog effects through recalculate", () => {
+  function armed(registry: Registry, main: string, off?: string): Character {
+    const weapons = ["natural_weapon", main];
+    if (off) weapons.push(off);
+    return makeTypedCharacter({
+      equipment: { weapons: weapons.map((id) => registry.lookupWeapon(id)!) },
+      combat: {
+        carried: [{ weaponIndex: 1 }, off ? { weaponIndex: 2 } : null, { weaponIndex: 0 }],
+      },
+    });
+  }
+
+  it("Beast Sense grows each die cumulatively without changing flat quality modifiers", async () => {
+    const registry = await loadRegistry();
+    const char = armed(registry, "halberd", "staff");
+
+    for (const [tier, faces] of [
+      [null, [8, 8, 4]],
+      ["adept", [12, 12, 8]],
+      ["master", [14, 14, 10]],
+    ] as const) {
+      char.traits = tier ? [{ id: "beast-sense", tier, source: "ability" }] : [];
+      const { carried } = recalculate(char, registry).combat;
+      assert.deepEqual(carried.map((slot) => slot?.baseDamage), faces);
+      assert.deepEqual(carried.map((slot) => slot?.bonusDamage), [1, -2, 0]);
+    }
+  });
+
+  it("Composite Mastery adept leaves the flail's own damage alone (NB-73)", async () => {
+    const registry = await loadRegistry();
+    const char = armed(registry, "flail");
+    char.traits = [{ id: "composite-weapon-mastery", tier: "adept", source: "ability" }];
+    const slot = recalculate(char, registry).combat.carried[0]!;
+    assert.equal(slot.baseDamage, 8);
+    assert.equal(slot.bonusDamage, 0);
+  });
+
+  it("Iron Body grows the die once passively and once only on Mighty Blow", async () => {
+    const registry = await loadRegistry();
+    const char = armed(registry, "halberd");
+    char.traits = [{ id: "iron-body", tier: "master", source: "ability" }];
+    const result = recalculate(char, registry);
+    const slot = result.combat.carried[0]!;
+    assert.equal(slot.baseDamage, 12);
+    assert.equal(slot.bonusDamage, 1);
+    const strike = result.specialAttacks.find((a) => a.id === "iron-body-mighty-blow")!;
+    assert.equal(strike.damage, undefined);
+    assert.equal(strike.damageBonus, undefined);
+    assert.equal(strike.effects?.length, 1);
+    const growth = strike.effects[0]!;
+    assert.deepEqual(growth.target, { kind: "combat", field: "baseDamage" });
+    assert.deepEqual(growth.modifier, { type: "addFlat", value: 4 });
+  });
+
   const soldier: LearnedTrait[] = [
     { id: "soldier", tier: "novice", source: "ability" },
   ];
@@ -146,13 +200,27 @@ describe("real catalog effects through recalculate", () => {
     return recalculate(char, registry).attributes.secondary.armor;
   }
 
-  it("Soldier novice adds +2 armor only while body armor is worn (NB-70)", async () => {
+  it("Soldier novice adds +d2 only while body armor is worn (NB-70)", async () => {
     const body = piece("light_armor", 4);
     assert.equal(await armorWith([], body, null), 4);
     assert.equal(await armorWith(soldier, body, null), 6);
     // Nothing worn, or a plug alone (a plug has no native mitigation): no bonus.
     assert.equal(await armorWith(soldier, null, null), 0);
     assert.equal(await armorWith(soldier, null, piece("plug", 0)), 0);
+  });
+
+  it("Fortified adds to the roll, not the die grown by Soldier", async () => {
+    const registry = await loadRegistry();
+    const char = makeTypedCharacter({ traits: soldier });
+    char.equipment.armor.body = piece("light_armor", 4);
+    char.equipment.armor.plug = { ...piece("plug_test_fortified", 0), qualities: ["fortified"] };
+    const equipped = recalculate(char, registry);
+    assert.equal(equipped.attributes.secondary.armor, 6);
+    assert.equal(equipped.attributes.secondary.bonusArmor, 1);
+    equipped.equipment.armor.plug = null;
+    const { armor, bonusArmor } = recalculate(equipped, registry).attributes.secondary;
+    assert.equal(armor, 6);
+    assert.equal(bonusArmor, 0);
   });
 });
 

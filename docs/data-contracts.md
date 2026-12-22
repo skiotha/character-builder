@@ -69,7 +69,8 @@ This is the **source of truth** — all other formats derive from it.
       "painThreshold":       5,         // ceil(strong / 2)
       "corruptionThreshold": 5,         // ceil(resolute / 2)
       "defense":             5,         // = quick (before modifiers)
-      "armor":               0,         // derived from equipment.armor.body.defense
+      "armor":               0,         // body armor die faces after growth
+      "bonusArmor":          0,         // flat modifier to the armor roll
       "corruptionMax":       10         // = resolute (before modifiers)
     }
   },
@@ -102,6 +103,8 @@ This is the **source of truth** — all other formats derive from it.
   // Per-slot derived fields (attackAttribute / baseDamage / bonusDamage /
   // qualities / flags) plus top-level specialAttacks / reactions are
   // pure recalc output — present in API responses, NOT in PATCH payloads.
+  // baseDamage = weapon die faces after growth; bonusDamage = flat
+  // modifier to the damage roll (ES §dice-conventions).
   "combat": {
     "carried": [
       null,                             // index 0 — main-hand: { "weaponIndex": number } | null
@@ -207,7 +210,7 @@ The legacy dotted-path `target` strings, the `add`/`mul`/`set` modifier verbs, a
 | `kind`                | Shape                                              | Notes                                                                                                                                       |
 | --------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `primary`             | `{ kind: "primary", stat: PrimaryName }`           | `addFlat` / `cap` only; own pre-pipeline phase writing `attributes.primaryEffective` (ADR-015 §3e).                                          |
-| `secondary`           | `{ kind: "secondary", stat: SecondaryName }`       | `toughness`, `defense`, `armor`, `painThreshold`, `corruptionThreshold`, `corruptionMax`. Gated by `condition?: ArmorCondition[]` (ADR-015 §3f). |
+| `secondary`           | `{ kind: "secondary", stat: SecondaryName }`       | `toughness`, `defense`, `armor`, `bonusArmor`, `painThreshold`, `corruptionThreshold`, `corruptionMax`. Gated by `condition?: ArmorCondition[]` (ADR-015 §3f). |
 | `combat`              | `{ kind: "combat", field: CombatField }`           | `baseDamage`, `bonusDamage`, `attackAttribute` (`setBase` only). Narrowed per slot by `appliesTo`.                                           |
 | `weaponQuality`       | `{ kind: "weaponQuality", quality: string }`       | Adds/removes a quality on weapons matching every `WeaponPredicate` in `appliesTo` (ADR-015 §3a).                                             |
 | `armorQuality`        | `{ kind: "armorQuality", quality: string }`        | Adds/removes a quality per armor piece; gated by `condition?: ArmorCondition[]` (ADR-015 §3f) — there is **no** `slot` key.                  |
@@ -323,12 +326,12 @@ re-dedupe. The `Action` shape is:
   "trigger": "manual" | "onAttacked" | ...,
   "attackAttribute": "strong" | ...,         // optional — bespoke override; absent ⇒ inherit from carrying weapon
   "damage": 4,                               // optional — bespoke override (number or dice); absent ⇒ inherit
-  "damageBonus": 4,                          // optional — flat bonus added on top of inherited base damage (Backstab pattern)
+  "damageBonus": 4,                          // optional — extra die faces (Backstab: roll a separate d4)
   "ignoresArmor": true,                      // optional, manual triggers only — bypasses target armor
   "inflicts": ["bleeding", "stunned"],       // optional — status ids from reference/statuses.{locale}.json; engine declares, siblings model lifecycle
   "isFree": true,                            // optional, manual triggers only — does not consume the action economy
   "appliesTo": [ /* WeaponPredicate[] */ ],   // optional — narrows which carried slots the action applies to (AND-list, OR within values[])
-  "effects": [ /* ResolvedEffect[] */ ]       // optional
+  "effects": [ /* ResolvedEffect[] */ ]       // optional, per use only (e.g. Mighty Blow grows the live die by 4 faces)
 }
 ```
 

@@ -1,8 +1,7 @@
 // Per-slot combat fanout tests.
 //
 // Exercises `deriveCombatSlots` end-to-end through `recalculate`, plus
-// `matchesPredicates` directly. Synthetic test data only — real catalog
-// integration is exercised once the production trait/talent loader ships.
+// `matchesPredicates` directly. Real catalog integration: registry.test.mts.
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -154,7 +153,7 @@ describe("deriveCombatSlots: predicate routing", () => {
           effects: [
             {
               source: "polearm-mastery",
-              target: { kind: "combat", field: "bonusDamage" },
+              target: { kind: "combat", field: "baseDamage" },
               modifier: { type: "addFlat", value: 2 },
               appliesTo: [{ kind: "type", values: ["polearm"] }],
             },
@@ -167,9 +166,9 @@ describe("deriveCombatSlots: predicate routing", () => {
     ];
 
     const result = recalculate(char, registry);
-    assert.equal(result.combat.carried[0]!.bonusDamage, 0); // sword unaffected
-    assert.equal(result.combat.carried[1]!.bonusDamage, 2); // polearm
-    assert.equal(result.combat.carried[2]!.bonusDamage, 0); // natural
+    assert.equal(result.combat.carried[0]!.baseDamage, 4); // sword unaffected
+    assert.equal(result.combat.carried[1]!.baseDamage, 8); // polearm
+    assert.equal(result.combat.carried[2].baseDamage, 0); // natural
   });
 
   it("id predicate narrows to a single weapon", () => {
@@ -200,7 +199,7 @@ describe("deriveCombatSlots: predicate routing", () => {
 
   it("multi-slot independence: per-slot effects don't bleed", () => {
     const sword = weapon("longsword", "main", 4);
-    const bow = weapon("shortbow", "ranged", 3, ["ranged"]);
+    const bow = weapon("shortbow", "ranged", 6, ["ranged"]);
     const char = withLoadout([sword, bow], [0, 1, 0]);
 
     const registry = createInMemoryRegistry({
@@ -215,7 +214,7 @@ describe("deriveCombatSlots: predicate routing", () => {
           effects: [
             {
               source: "marksmanship",
-              target: { kind: "combat", field: "bonusDamage" },
+              target: { kind: "combat", field: "baseDamage" },
               modifier: { type: "addFlat", value: 4 },
               appliesTo: [{ kind: "quality", values: ["ranged"] }],
             },
@@ -226,8 +225,8 @@ describe("deriveCombatSlots: predicate routing", () => {
     char.traits = [{ id: "marksmanship", tier: "adept", source: "ability" }];
 
     const result = recalculate(char, registry);
-    assert.equal(result.combat.carried[0]!.bonusDamage, 0);
-    assert.equal(result.combat.carried[1]!.bonusDamage, 4);
+    assert.equal(result.combat.carried[0]!.baseDamage, 4);
+    assert.equal(result.combat.carried[1]!.baseDamage, 10);
   });
 });
 
@@ -344,7 +343,7 @@ describe("deriveCombatSlots: modifier semantics", () => {
   });
 
   it("negative addFlat (Axe-Patterns adept style) is honored", () => {
-    const axe = weapon("battleaxe", "main", 5);
+    const axe = weapon("battleaxe", "main", 8);
     const char = withLoadout([axe], [0, null, 0]);
 
     const registry = createInMemoryRegistry({
@@ -353,7 +352,7 @@ describe("deriveCombatSlots: modifier semantics", () => {
           effects: [
             {
               source: "axe-patterns",
-              target: { kind: "combat", field: "bonusDamage" },
+              target: { kind: "combat", field: "baseDamage" },
               modifier: { type: "addFlat", value: -2 },
             },
           ],
@@ -363,7 +362,8 @@ describe("deriveCombatSlots: modifier semantics", () => {
     char.traits = [{ id: "axe-patterns", tier: "adept", source: "ability" }];
 
     const result = recalculate(char, registry);
-    assert.equal(result.combat.carried[0]!.bonusDamage, -2);
+    assert.equal(result.combat.carried[0]!.baseDamage, 6);
+    assert.equal(result.combat.carried[0]!.bonusDamage, 0);
   });
 
   it("cap clamps slot bonusDamage", () => {
