@@ -16,7 +16,8 @@ recorded 2026-12-19 (see "Step-2½ decisions"); step 2½ done 2026-12-19.
 Step-3 decisions recorded 2026-12-19 (see "Step-3 decisions"); step 3 is
 split into 3a / 3b / 3c (S3-6) and is still open. Step-3c decisions
 recorded 2026-12-22 (see "Step-3c decisions"): 3c splits into 3c-i – 3c-iv
-and a units step 3d joins it. 3c-i and 3d done 2026-12-22; 3c-ii is next. Blocks
+and a units step 3d joins it. 3c-i, 3d and 3c-ii done 2026-12-22;
+3c-iii is next. Blocks
 [`phase6-chunkI-plan.md`](./phase6-chunkI-plan.md) step 3, which is now a
 pointer here.
 **Owner:** user (design authority + catalog authoring) + agent
@@ -709,7 +710,11 @@ is rewritten (see step 3c below). Gaps found on the way are filed as
   it ever wants totals; the compact card does not.
 - **S3c-2. Derive a line only when the data alone determines the text.**
   When it does not, the row shows a marker and the Term tooltip (D17)
-  carries the effect's own `description`. The marker is `*` for now,
+  carries the effect's own `description`. **Settled 2026-12-22:** a
+  supported weapon or armor gate adds a trailing `*` instead of a list
+  of conditions (`+d2 Damage *`). A weapon-gated secondary (NB-34) shows
+  only `*`, never a number the sheet does not apply. Conditions present
+  only in prose are not inferred (Beast Sense, NB-80). The marker is `*` for now,
   standing in for an SVG the user will draw; its accessible name is
   "conditional" (or "see description" where a line is withheld).
   A trailing marker can fall under the two-line clamp (D22), which is
@@ -717,7 +722,9 @@ is rewritten (see step 3c below). Gaps found on the way are filed as
   the compact rank needs the marker drawn.
 - **S3c-3. Fallback chain for a rank with no mechanized output:** authored
   `summary` (S0-3), else the rank `description`. The literal
-  `[placeholder]` counts as absent and is never printed. The catalog-wide
+  `[placeholder]` counts as absent and is never printed. Mixed ranks
+  append the prose `summary` to the grants, or a trailing `*` when the
+  summary is missing. The catalog-wide
   test reports the fallback ranks as a shrinking todo count, not a
   failure.
 - **S3c-4. Display names.** Names inside lines come from the catalogs and
@@ -1315,6 +1322,22 @@ revisited during planning of their owning steps, not deferred to close-out.
       condition rather than throwing. Damage and armor lines are derived
       with their units (`+dN` / `−dN` for `baseDamage` and `secondary.armor`
       growth, signed numbers for flat `bonusDamage` and `secondary.bonusArmor`).
+
+      > ✅ **Completed 2026-12-22.** Divergences from the text above:
+      > - `summarizeEffect(effect, names)` returns `{ text, marker,
+      >   descriptions }`; `summarizeRank(rank, names)` returns `{ text,
+      >   parts, usedDescription }`. The parts keep tooltip text and marker
+      >   names. A shared trailing `*` reads "see description" if anything
+      >   was withheld, otherwise "conditional" (S3c-2 / S3c-3).
+      > - Same-label quality variants collapse within a rank (Soldier:
+      >   `−Hampering *`), retaining each description. Numeric grants stay
+      >   separate. No prose parsing or engine changes; NB-80 records the
+      >   unresolved play-time condition.
+      > - The catalog gate covers both locales. Until 3c-iii adds actions
+      >   to rank composition, ranks with prose and actions but no passive
+      >   grants follow the prose fallback. Keep action-local effects out
+      >   of the passive list.
+
     - **3c-iii — Action lines.** `summarizeAction(action, names)` as D16
       draws it (`Name (conditions): description`, SA / reaction mark),
       composing the catalog phrases (S3c-9), `isFree`, and weapon-type /
@@ -1596,7 +1619,7 @@ empty list is fine — state it explicitly.
   - [x] Step 3b — `xp.mjs` _(2026-12-19)_
   - [ ] Step 3c — Compact trait formatter
     - [x] Step 3c-i — Vocabulary and names _(2026-12-22)_
-    - [ ] Step 3c-ii — Effect and rank lines
+    - [x] Step 3c-ii — Effect and rank lines _(2026-12-22)_
     - [ ] Step 3c-iii — Action lines
     - [ ] Step 3c-iv — Meta lines and assembly
   - [x] Step 3d — Damage and armor units _(2026-12-22; after 3c-i, before 3c-ii)_

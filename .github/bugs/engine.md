@@ -48,6 +48,12 @@
 
 ## DEFERRED — Track for later, not currently scoped
 
+### NB-80. Beast Sense damage depends on the opponent only in prose
+- **Where:** `reference/abilities.{en,ru}.json`, `beast-sense.adept` and `.master`; compare `hunter-instinct.adept` (ranged weapons, but also a chosen target).
+- **Impact:** The chosen creature category is a play-time condition. Nothing in the two `baseDamage` effects distinguishes them from permanent growth. `test/rules/registry.test.mts` shows +d4 then another +d2 on every carried weapon. The compact card can report the rank's grant, but cannot infer a conditional marker from that data.
+- **Decision needed:** Keep session state with siblings (ES §out-of-engine). Decide whether to move this growth to Tier C for them to apply, or retain a structured grant with an explicit conditional hint for the card and a clear rule for when siblings count it. Check matching and non-matching opponents without double-counting growth. Do not infer conditions from localized prose or trait ids.
+- **Status:** ⏸️ Deferred — recorded 2026-12-22; no change to catalog grants or resolution yet.
+
 ### NB-79. Off-Hand Strike needs OR across weapon predicate kinds
 - **Where:** `reference/abilities.{en,ru}.json`, `double-strike.novice.specialAttacks` (`double-strike-off-hand-strike`); `WeaponPredicate` and `Action.appliesTo` in `src/rpg-types.mts`, `matchesPredicates` in `src/rules/applicator.mts`. See ES §per-slot-fanout and ES §actions-declarative.
 - **Decision (2026-12-22):** the novice attack accepts a weapon with the `short` quality **or** a weapon of type `light`. Both descriptions say OR. Two predicate entries mean AND; `values[]` can express alternatives only within one kind. The action passes through to consumers verbatim; the builder does not execute it.

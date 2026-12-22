@@ -272,6 +272,14 @@ part. Like effects (§0.3), each rank covers only what it adds. Entry-level
 summaries, and summaries on talents or rituals, are not specified and are
 rejected by the lint.
 
+The compact formatter treats `[placeholder]` as absent. Without a summary,
+a prose-only rank uses its rank `description`; a mixed rank keeps the
+mechanical text and adds `*` for the missing prose. Do not author that
+marker yourself. Structured weapon and armor conditions also get `*`;
+weapon-gated secondaries get the marker **instead of** a number because
+the engine skips them (ES §conditional-secondary). Keep the full condition
+in the effect's `description` for the tooltip.
+
 Style, so cards read alike:
 
 - **Length:** aim for ≤ 90 characters in English; Russian may run about a

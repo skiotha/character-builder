@@ -14,6 +14,18 @@
  * @property {(id: string) => string} weapon
  * @property {(id: string) => string} armor
  * @property {(id: string) => string} trigger - For manual, the SA mark's label, not a condition.
+ *
+ * @typedef {object} CatalogEffect
+ * @property {string} [description]
+ * @property {{kind: string, stat?: string, field?: string, quality?: string}} [target]
+ * @property {{type: string, value?: number|string}} [modifier]
+ * @property {unknown[]} [appliesTo]
+ * @property {object[]} [condition]
+ *
+ * @typedef {object} CompactPart
+ * @property {string} text - Plain text, including the trailing * when marked.
+ * @property {"conditional"|"see description"|null} marker - Accessible name of the *.
+ * @property {string[]} descriptions - Original effect text for the tooltip.
  */
 
 /**
@@ -61,4 +73,141 @@ export function compactTraitName({ id, name, shortName }) {
     return name.replace(/^[^:]+:\s*(?=\S)/, "");
   }
   return name;
+}
+
+function authored(text) {
+  const value = text?.trim();
+  return value && value !== "[placeholder]" ? value : "";
+}
+
+function statChange(label, { type, value }, names, die = false) {
+  switch (type) {
+    case "setBase":
+      // A candidate, not a guaranteed replacement (ES §setbase).
+      return `${names.attribute(value).name} for ${label}`;
+    case "addFlat":
+      return `${value < 0 ? "−" : "+"}${die ? "d" : ""}${Math.abs(value)} ${label}`;
+    case "multiply":
+      return `${label} ×${value}`;
+    case "cap":
+      return `${label} cap ${die ? "d" : ""}${value}`;
+    default:
+      throw new RangeError(`Unknown stat modifier: ${type}`);
+  }
+}
+
+/** Catalog grants only: neither resolved character values nor cumulative tiers. */
+function grantText({ target, modifier, description }, names) {
+  switch (target.kind) {
+    case "primary":
+      return statChange(names.attribute(target.stat).name, modifier, names);
+    case "secondary":
+      return statChange(names.secondary(target.stat).name, modifier, names, target.stat === "armor");
+    case "combat":
+      if (target.field === "attackAttribute") return statChange("Attack", modifier, names);
+      if (target.field === "baseDamage") return statChange("Damage", modifier, names, true);
+      if (target.field === "bonusDamage") return statChange("Damage", modifier, names);
+      throw new RangeError(`Unknown combat field: ${target.field}`);
+    case "magicAttribute":
+      return statChange("Magic", modifier, names);
+    case "initiativeAttribute":
+      return statChange("Initiative", modifier, names);
+    case "weaponQuality":
+    case "armorQuality":
+      return `${modifier.type === "remove" ? "−" : "+"}${names.quality(target.quality)}`;
+    case "flag":
+      return authored(description);
+    default:
+      throw new RangeError(`Unknown effect target: ${target.kind}`);
+  }
+}
+
+/**
+ * A real weapon predicate on a secondary withholds the amount entirely
+ * (ES §conditional-secondary). Other gates qualify the grant, not its units.
+ * @param {CatalogEffect} effect
+ * @param {TraitNames} names
+ * @returns {CompactPart}
+ */
+export function summarizeEffect(effect, names) {
+  const descriptions = effectDescriptions([effect]);
+  const scoped = effect.appliesTo?.some((predicate) =>
+    predicate && typeof predicate === "object" && "kind" in predicate && predicate.kind !== "any"
+  );
+  const withheld = !effect.target || (effect.target.kind === "secondary" && scoped);
+  const grant = withheld ? "" : grantText(effect, names);
+  if (!grant) return { text: "*", marker: "see description", descriptions };
+  if (scoped || effect.condition?.length) {
+    return { text: `${grant} *`, marker: "conditional", descriptions };
+  }
+  return { text: grant, marker: null, descriptions };
+}
+
+/**
+ * Format one rank's own passive effects. An authored summary covers only
+ * the narrative part. Use the rank description only when neither is present.
+ * @param {{effects?: CatalogEffect[], summary?: string, description?: string}} rank
+ * @param {TraitNames} names
+ * @returns {{text: string, parts: CompactPart[], usedDescription: boolean}}
+ */
+export function summarizeRank(rank, names) {
+  /** @type {CompactPart[]} */
+  const parts = [];
+  const withheld = [];
+  const prose = [];
+  const qualities = new Map();
+  for (const effect of rank.effects ?? []) {
+    if (!effect.target) {
+      prose.push(effect);
+      continue;
+    }
+    const part = summarizeEffect(effect, names);
+    if (part.marker === "see description") {
+      withheld.push(effect);
+      continue;
+    }
+    // Variants such as hampering_2/3/4 share a label. Numeric grants stack.
+    const { kind } = effect.target;
+    if (kind === "weaponQuality" || kind === "armorQuality") {
+      const key = `${kind}:${part.text}`;
+      const previous = qualities.get(key);
+      if (previous) {
+        previous.descriptions.push(...part.descriptions);
+        continue;
+      }
+      qualities.set(key, part);
+    }
+    parts.push(part);
+  }
+
+  const summary = authored(rank.summary);
+  const usedDescription = !parts.length && !withheld.length && !summary;
+  if (summary || usedDescription) {
+    const text = summary || authored(rank.description);
+    if (!text) throw new RangeError("Rank has no displayable text");
+    parts.push({ text, marker: null, descriptions: effectDescriptions(prose) });
+  } else {
+    withheld.push(...prose);
+  }
+
+  // A withheld explanation takes precedence over a trailing conditional mark.
+  if (withheld.length) {
+    const descriptions = effectDescriptions(withheld);
+    const last = parts.at(-1);
+    if (last) {
+      if (!last.marker) last.text += " *";
+      last.marker = "see description";
+      last.descriptions.push(...descriptions);
+    } else {
+      parts.push({ text: "*", marker: "see description", descriptions });
+    }
+  }
+  const text = parts.map((part, index) =>
+    index === parts.length - 1 || /[.!?]$/.test(part.text) ? part.text : `${part.text};`
+  ).join(" ");
+  return { text, parts, usedDescription };
+}
+
+function effectDescriptions(effects) {
+  return effects.map((effect) => authored(effect.description)).filter(Boolean);
 }
