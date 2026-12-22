@@ -8,6 +8,7 @@ import {
   summarizeAction,
   summarizeEffect,
   summarizeRank,
+  traitCardLines,
 } from "../public/utils/trait-format.mjs";
 
 import { LOCALES } from "#config";
@@ -68,10 +69,9 @@ describe("createTraitNames", () => {
   });
 });
 
-describe("compact rank grants", () => {
-  type Rank = Parameters<typeof summarizeRank>[0];
+describe("compact trait cards", () => {
   type Catalogs = Parameters<typeof createTraitNames>[0];
-  type Trait = ReferenceEntry & { tiers: Record<AbilityTier, Rank> };
+  type Trait = ReferenceEntry & Parameters<typeof traitCardLines>[0];
 
   async function catalog(locale: Locale): Promise<{
     names: ReturnType<typeof createTraitNames>;
@@ -84,7 +84,7 @@ describe("compact rank grants", () => {
       getTopic("weapons", locale),
       getTopic("armor", locale),
     ]);
-    const names = createTraitNames({ vocabulary, qualities, weapons, armor } as Catalogs);
+    const names = createTraitNames({ vocabulary, qualities, weapons, armor, traits } as Catalogs);
     return { names, traits: traits as Trait[] };
   }
 
@@ -220,6 +220,66 @@ describe("compact rank grants", () => {
     });
   });
 
+  describe("meta lines and assembly", () => {
+    it("shows every rank's checks and swaps once, in roll order, independently of learned state", async () => {
+      const { names, traits } = await catalog("en");
+      const street = traits.find(({ id }) => id === "street-fighting")!;
+      const sheet = traitCardLines(street, "novice", names);
+      assert.deepEqual(sheet.meta, [{ label: "Attributes", value: "Qck" }]);
+      assert.deepEqual(sheet.entryMeta, [
+        { label: "Equipment", value: "2 × Short Weapon" },
+        { label: "Attributes", value: "Quick" },
+      ]);
+      const preview = traitCardLines(street, "adept", names, { preview: true });
+      assert.deepEqual(preview.meta, [sheet.entryMeta[0], sheet.meta[0]]);
+      assert.deepEqual(preview.ranks.map(({ tier, learned }) => [tier, learned]), [
+        ["novice", true], ["adept", true], ["master", false],
+      ]);
+      const tactics = traits.find(({ id }) => id === "tactics")!;
+      assert.deepEqual(traitCardLines(tactics, "master", names).meta, [
+        { label: "Attributes", value: "Cun" },
+      ]);
+      const wrestling = traits.find(({ id }) => id === "wrestling")!;
+      assert.equal(traitCardLines(wrestling, "novice", names).meta[0]!.value, "Str, Qck");
+    });
+
+    it("uses localized tradition names, implies Resolute first and marks only non-members with traditions", async () => {
+      const { names, traits } = await catalog("ru");
+      const spell = traits.find(({ id }) => id === "anathema")!;
+      const line = { label: "Traditions", value: "Магия Рун, Теургия, Круг Ведьм", outsideTraditions: true };
+      const preview = traitCardLines(spell, "adept", names, { preview: true, traditions: ["order"] });
+      assert.deepEqual(preview.meta, [{ label: "Attributes", value: "Res" }, line]);
+      assert.deepEqual(preview.entryMeta, [{ label: "Attributes", value: "Воля" }, line]);
+      const extra = {
+        ...spell,
+        tiers: { ...spell.tiers, master: {
+          effects: [{ check: ["quick", "resolute", "accurate"] }], description: "Further roll.",
+        } },
+      };
+      for (const traditions of [[], ["order", "circle"]]) {
+        assert.deepEqual(traitCardLines(extra, "novice", names, { traditions }).meta, [
+          { label: "Attributes", value: "Res, Qck, Acc" }, { ...line, outsideTraditions: false },
+        ]);
+      }
+      assert.throws(() => traitCardLines({ ...spell, traditions: ["missing"] }, "adept", names),
+        /Unknown tradition: missing/);
+    });
+
+    it("resolves both equipment kinds in order without adding empty rows or treating a grant as a check", async () => {
+      const { names, traits } = await catalog("en");
+      const quick = traits.find(({ id }) => id === "exceptional-attribute-quick")!;
+      const sheet = traitCardLines(quick, "master", names);
+      assert.equal(sheet.name, "Quick");
+      assert.deepEqual(sheet.meta, []);
+      assert.deepEqual(sheet.ranks.map(({ summary }) => summary), ["+1 Quick", "+1 Quick", "+1 Quick"]);
+      const preview = traitCardLines({ ...quick, startingEquipment: [
+        { kind: "weapon", id: "staff", count: 1 },
+        { kind: "armor", id: "witchs_robe" },
+      ] }, "master", names, { preview: true });
+      assert.deepEqual(preview.meta, [{ label: "Equipment", value: "Staff, Witch's Robe" }]);
+    });
+  });
+
   describe("real catalogs", () => {
     it("shows only this rank's increment and groups identical quality labels without losing details", async () => {
       const { names, traits } = await catalog("en");
@@ -245,21 +305,29 @@ describe("compact rank grants", () => {
     });
 
     for (const locale of LOCALES) {
-      it(`formats every catalog rank, passive grant and action (${locale})`, async (t) => {
+      it(`assembles every card, rank, passive grant and action (${locale})`, async (t) => {
         const { names, traits } = await catalog(locale);
         let fallbacks = 0;
-        for (const { id, tiers } of traits) {
-          for (const [tier, rank] of Object.entries(tiers)) {
+        for (const entry of traits) {
+          const { id, tiers } = entry;
+          for (const tier of Object.keys(tiers) as AbilityTier[]) {
             const where = `${id}.${tier}`;
-            const result = summarizeRank(rank, names);
-            assert.ok(result.text.trim(), where);
-            assert.doesNotMatch(result.text, /\[placeholder\]|undefined|NaN/, where);
+            const card = traitCardLines(entry, tier, names, { preview: true });
+            assert.equal(card.ranks.length, 3, where);
+            assert.equal(card.ranks.filter((row) => row.learned).at(-1)?.tier, tier, where);
+            const rank = tiers[tier];
+            const result = card.ranks.find((row) => row.tier === tier)!;
+            const values = [...card.meta, ...card.entryMeta].map(({ value }) => value);
+            for (const text of [card.name, result.summary, ...values]) {
+              assert.ok(text.trim(), where);
+              assert.doesNotMatch(text, /\[placeholder\]|undefined|NaN/, where);
+            }
             if (result.usedDescription) fallbacks++;
             for (const effect of rank.effects ?? []) {
               if (!effect.target) continue;
               const line = summarizeEffect(effect, names);
               assert.ok(line.text.trim(), where);
-              assert.ok(result.text.includes(line.text), `${where}: missing ${line.text}`);
+              assert.ok(result.summary.includes(line.text), `${where}: missing ${line.text}`);
             }
             const actions = [...rank.specialAttacks ?? [], ...rank.reactions ?? []];
             const lines = result.parts.filter((part) => "kind" in part);
@@ -268,7 +336,7 @@ describe("compact rank grants", () => {
               const line = lines[index]!;
               assert.equal(line.kind, action.trigger === "manual" ? "specialAttack" : "reaction", where);
               assert.ok(line.text.includes(action.name), where);
-              assert.ok(result.text.includes(line.text), where);
+              assert.ok(result.summary.includes(line.text), where);
               assert.equal(result.usedDescription, false, where);
             }
           }

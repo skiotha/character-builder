@@ -175,6 +175,9 @@ a colon. Full entries, search and tooltips always use `name`.
   on the wrong ability).
 - A spell or ritual lists **every** tradition it belongs to in
   `traditions`, e.g. `"traditions": ["runes", "theurgy", "circle"]`.
+  For display, keep that order and use each granting ability's localized
+  `name` without its prefix (e.g. “Rune Magic, Theurgy, Witches' Circle”).
+  A compact heading override (`shortName`) does not rename the tradition.
 - Tradition membership is matched **only** through these keys, never
   through `tags`. Tags may keep the same words for search.
 - A character's `traditions` is derived from these keys: learning a
@@ -245,6 +248,12 @@ and rolls stay out of `target` / `modifier` (§0.5).
   **implied** and never authored. Consumers show Resolute for every spell
   and add the attributes from any `check` on its effects. Author `check` on a
   spell effect only for a further roll its rule names.
+
+The picker’s Attributes line covers all three ranks, including unlearned
+ones. Start with the implied spell roll, then collect `check` keys and
+`setBase` candidate attributes (`modifier.value`) in rank and effect order,
+keeping the first occurrence of each key. Use full names in the entry and
+abbreviations on compact cards. A stat bonus alone does not imply a roll.
 
 ```jsonc
 "effects": [

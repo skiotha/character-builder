@@ -16,8 +16,8 @@ recorded 2026-12-19 (see "Step-2½ decisions"); step 2½ done 2026-12-19.
 Step-3 decisions recorded 2026-12-19 (see "Step-3 decisions"); step 3 is
 split into 3a / 3b / 3c (S3-6) and is still open. Step-3c decisions
 recorded 2026-12-22 (see "Step-3c decisions"): 3c splits into 3c-i – 3c-iv
-and a units step 3d joins it. 3c-i, 3d, 3c-ii and 3c-iii done 2026-12-22;
-3c-iv is next. Step 3e (NB-79) gates step 4. Blocks
+and a units step 3d joins it. Steps 3c and 3d done 2026-12-22.
+Step 3e (NB-79) is next and gates step 4. Blocks
 [`phase6-chunkI-plan.md`](./phase6-chunkI-plan.md) step 3, which is now a
 pointer here.
 **Owner:** user (design authority + catalog authoring) + agent
@@ -646,19 +646,20 @@ Step 3a's browser check later filed `NB-68` (creation-form error surfacing).
   but it can no longer be a ledger question.
 - **S3-4. Formatter stacking: merge when lossless** (follow-up 5).
   _Amended 2026-12-22 (S3c-1): the compact card shows each rank's own
-  effects; the merge below stays a helper for a preview that wants
-  totals._
-  `traitCardLines(entry, tier)` reads **catalog grants**, not resolved
-  character output (follow-up 7 owns that). It collects the effects of
-  every tier up to `tier` (ES §tier-stacking), sums same-target `addFlat`
-  into one line (+1, +1 → +2 Quick), keeps `setBase`, `multiply`, `cap` and
-  `remove` as separate lines, drops a line that merges to zero, and lets a
+  effects; the merge below is a recipe only if a future preview wants
+  totals. Neither current card uses it._
+  `traitCardLines(entry, tier, names, options)` reads **catalog grants**,
+  not resolved character output (follow-up 7 owns that). A totals helper
+  would collect the effects of every tier up to `tier` (ES §tier-stacking),
+  sum same-target `addFlat` into one line (+1, +1 → +2 Quick), keep
+  `setBase`, `multiply`, `cap` and `remove` as separate lines, drop a line
+  that merges to zero, and let a
   higher-tier action replace the lower-tier one with the same `id` while
   different ids coexist (ES §actions-declarative). Catalog check
   2026-12-19 (124 abilities and spells): 22 same-target repeats across
   tiers, 16 `remove` modifiers, one negative `addFlat` (`axe-patterns`
-  adept, a standalone penalty), no cross-tier cancellation. Tests cover each
-  of these shapes, not one case per effect kind.
+  adept, a standalone penalty), no cross-tier cancellation. Tests for totals
+  should cover each of these shapes, not one case per effect kind.
 - **S3-5. The hardening path stays deferred, not forgotten.** The user
   will say when to go through it. Filed: NB-60 (no concurrency control),
   NB-61 (suspected cross-field clobber), NB-62 (`increment` / `push`
@@ -1364,6 +1365,20 @@ revisited during planning of their owning steps, not deferred to close-out.
       S0-4), and `traitCardLines(entry, tier)` assembling the compact
       card's pieces.
 
+      > ✅ **Completed 2026-12-22.** Divergences from the text above:
+      > - `traitCardLines(entry, tier, names, { preview, traditions })`
+      >   defaults to the sheet. `meta` is compact (Equipment only in
+      >   previews); `entryMeta` keeps equipment and full attribute names.
+      >   Both cover all ranks in first-seen order, implied Resolute first.
+      >   Pass the character's tradition keys for the D34 badge.
+      > - Give `createTraitNames` the full `traits` catalog before filtering.
+      >   Labels use localized granting ability names without prefixes,
+      >   not the gallery's “Runes” / “Circle” shorthand or `shortName`.
+      > - `kind`, `name`, `meta` and `ranks` feed `renderTraitPreview`
+      >   directly. All three rows keep `summary`, `parts` and
+      >   `usedDescription`; only `learned` depends on the selected tier.
+      >   Step 4 wires the real picker and sheet.
+
     **Done when** (all four): each sub-step's cases cover mixed prose and
     mechanics, the marker and fallback paths and a same-id action
     re-declared at a higher tier, not one case per kind; and a
@@ -1372,6 +1387,12 @@ revisited during planning of their owning steps, not deferred to close-out.
     every mechanized effect and action yields a line or the marker, and no
     rank renders empty — ranks that fall back to the description (S3c-3)
     are counted as a todo, not failed.
+
+    > ✅ **Completed 2026-12-22.** Divergences from the text above:
+    > the catalog gate exercises assembled cards at every tier in both
+    > locales. Rank summaries remain independent in preview and on the
+    > sheet; no cumulative totals helper is needed (S3c-1).
+
   - **Step 3d — Damage and armor units.** The catalog, test and docs
     change that NB-71 – NB-73 call for, per S3c-8 and
     `ES §dice-conventions`. Little engine work: `baseDamage` and
@@ -1497,7 +1518,7 @@ revisited during planning of their owning steps, not deferred to close-out.
     Every spell is cast with Resolute, a system rule rather than
     per-spell data, so the spell data carries no `check` for it. The
     entry and card Attributes line for a spell is Resolute plus any
-    `check` authored on its effects, deduplicated. Implement it in
+    `check` and `setBase` candidates on its effects, deduplicated. Use
     `traitCardLines` (one place for the entry, preview and sheet card).
     The rule is documented in `docs/reference-authoring.md` §0.8
     (`check`), so the sibling apps derive the same line.
@@ -1651,11 +1672,11 @@ empty list is fine — state it explicitly.
 - [ ] Step 3 — XP model + compact formatter
   - [x] Step 3a — Server ceiling + ledger docs _(2026-12-19)_
   - [x] Step 3b — `xp.mjs` _(2026-12-19)_
-  - [ ] Step 3c — Compact trait formatter
+  - [x] Step 3c — Compact trait formatter _(2026-12-22)_
     - [x] Step 3c-i — Vocabulary and names _(2026-12-22)_
     - [x] Step 3c-ii — Effect and rank lines _(2026-12-22)_
     - [x] Step 3c-iii — Action lines _(2026-12-22)_
-    - [ ] Step 3c-iv — Meta lines and assembly
+    - [x] Step 3c-iv — Meta lines and assembly _(2026-12-22)_
   - [x] Step 3d — Damage and armor units _(2026-12-22; after 3c-i, before 3c-ii)_
   - [ ] Step 3e — Weapon predicate alternatives (NB-79; gates step 4)
 - [ ] Step 4 — Traits picker (view mode)

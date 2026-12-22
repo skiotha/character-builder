@@ -3,6 +3,8 @@
  * formatting never fetches data, reads the sheet or changes full entries.
  */
 
+import { TRAIT_TIERS } from "./xp.mjs";
+
 /**
  * @typedef {{id: string, name: string}} NamedEntry
  * @typedef {NamedEntry & {kind: string, abbr?: string}} VocabularyEntry
@@ -14,10 +16,12 @@
  * @property {(id: string) => boolean} hasWeapon
  * @property {(id: string) => string} weapon
  * @property {(id: string) => string} armor
+ * @property {(key: string) => string} tradition
  * @property {(id: string) => string} trigger - For manual, the SA mark's label, not a condition.
  *
  * @typedef {object} CatalogEffect
  * @property {string} [description]
+ * @property {string[]} [check]
  * @property {{kind: string, stat?: string, field?: string, quality?: string}} [target]
  * @property {{type: string, value?: number|string}} [modifier]
  * @property {unknown[]} [appliesTo]
@@ -31,6 +35,13 @@
  * @property {boolean} [isFree]
  * @property {unknown[]} [appliesTo]
  *
+ * @typedef {"novice"|"adept"|"master"} TraitTier
+ * @typedef {{effects?: CatalogEffect[], specialAttacks?: CatalogAction[], reactions?: CatalogAction[],
+ *   summary?: string, description?: string}} CatalogRank
+ * @typedef {NamedEntry & {source: "ability"|"spell", shortName?: string, tiers: Record<TraitTier, CatalogRank>,
+ *   traditions?: string[], startingEquipment?: {kind: "weapon"|"armor", id: string, count?: number}[]}} CatalogTrait
+ * @typedef {{label: string, value: string, outsideTraditions?: boolean}} MetaLine
+ *
  * @typedef {object} CompactPart
  * @property {string} text - Plain text, including the trailing * when marked.
  * @property {"conditional"|"see description"|null} marker - Accessible name of the *.
@@ -41,12 +52,13 @@
  */
 
 /**
- * Index once per catalog load. Keep namespaces separate: a weapon type,
- * quality and item can share an id. Unknown references are authoring errors.
- * @param {{vocabulary: VocabularyEntry[], qualities: NamedEntry[], weapons: NamedEntry[], armor: NamedEntry[]}} catalogs
+ * Index once per catalog load, before filtering out learned traits: spells
+ * need the names of their granting abilities. Unknown references are errors.
+ * @param {{vocabulary: VocabularyEntry[], qualities: NamedEntry[], weapons: NamedEntry[], armor: NamedEntry[],
+ *   traits?: (NamedEntry & {tradition?: string})[]}} catalogs - Full traits catalog for tradition labels.
  * @returns {TraitNames}
  */
-export function createTraitNames({ vocabulary, qualities, weapons, armor }) {
+export function createTraitNames({ vocabulary, qualities, weapons, armor, traits = [] }) {
   const words = new Map(vocabulary.map((entry) => [entry.id, entry]));
   function word(kind, id) {
     const entry = words.get(id);
@@ -65,6 +77,10 @@ export function createTraitNames({ vocabulary, qualities, weapons, armor }) {
   }
 
   const weaponNames = indexNames(weapons);
+  const traditionNames = new Map();
+  for (const { id, name, tradition } of traits) {
+    if (tradition) traditionNames.set(tradition, compactTraitName({ id, name }));
+  }
   return {
     attribute: (id) => word("primary", id),
     secondary: (id) => word("secondary", id),
@@ -74,6 +90,7 @@ export function createTraitNames({ vocabulary, qualities, weapons, armor }) {
     hasWeapon: (id) => weaponNames.has(id),
     weapon: names("weapon", weaponNames),
     armor: names("armor", indexNames(armor)),
+    tradition: names("tradition", traditionNames),
   };
 }
 
@@ -219,8 +236,7 @@ export function summarizeAction(action, names) {
 /**
  * Format one rank's own grants. An authored summary covers only
  * the narrative part. Use the rank description only when neither is present.
- * @param {{effects?: CatalogEffect[], specialAttacks?: CatalogAction[], reactions?: CatalogAction[],
- *   summary?: string, description?: string}} rank
+ * @param {CatalogRank} rank
  * @param {TraitNames} names
  * @returns {{text: string, parts: (CompactPart|CompactAction)[], usedDescription: boolean}}
  */
@@ -287,4 +303,73 @@ export function summarizeRank(rank, names) {
 
 function effectDescriptions(effects) {
   return effects.map((effect) => authored(effect.description)).filter(Boolean);
+}
+
+/** Entry-wide, including unlearned ranks. Keep the first occurrence of each key. */
+function traitAttributes(entry, names) {
+  const keys = new Set();
+  if (entry.source === "spell") keys.add("resolute");
+  for (const tier of TRAIT_TIERS) {
+    for (const { check, modifier } of entry.tiers[tier].effects ?? []) {
+      for (const key of check ?? []) keys.add(key);
+      if (modifier?.type === "setBase") keys.add(modifier.value);
+    }
+  }
+  return Array.from(keys, names.attribute);
+}
+
+/**
+ * Assemble all three rows for a sheet card or picker preview. Only learned
+ * state depends on tier. The full picker entry uses entryMeta instead of
+ * meta: full attribute names and equipment even outside the compact preview.
+ * @param {CatalogTrait} entry
+ * @param {TraitTier} tier
+ * @param {TraitNames} names
+ * @param {{preview?: boolean, traditions?: string[]}} [options] - Character's tradition keys for the badge.
+ * @returns {{kind: "ability"|"spell", name: string, meta: MetaLine[], entryMeta: MetaLine[],
+ *   ranks: {tier: string, label: string, learned: boolean, summary: string,
+ *   parts: (CompactPart|CompactAction)[], usedDescription: boolean}[]}}
+ */
+export function traitCardLines(entry, tier, names, { preview = false, traditions = [] } = {}) {
+  const selected = TRAIT_TIERS.indexOf(tier);
+  if (selected < 0) throw new RangeError(`Unknown trait tier: ${tier}`);
+
+  const entryMeta = [];
+  const meta = [];
+  if (entry.startingEquipment?.length) {
+    const items = entry.startingEquipment.map(({ kind, id, count = 1 }) => {
+      const name = names[kind](id);
+      return count === 1 ? name : `${count} × ${name}`;
+    });
+    const equipment = { label: "Equipment", value: items.join(", ") };
+    entryMeta.push(equipment);
+    if (preview) meta.push(equipment);
+  }
+  const attributes = traitAttributes(entry, names);
+  if (attributes.length) {
+    entryMeta.push({ label: "Attributes", value: attributes.map(({ name }) => name).join(", ") });
+    const abbreviations = attributes.map(({ id, abbr }) => {
+      if (!abbr) throw new RangeError(`Missing attribute abbreviation: ${id}`);
+      return abbr;
+    });
+    meta.push({ label: "Attributes", value: abbreviations.join(", ") });
+  }
+  if (entry.traditions?.length) {
+    const line = {
+      label: "Traditions",
+      value: entry.traditions.map(names.tradition).join(", "),
+      outsideTraditions: traditions.length > 0 && !entry.traditions.some((key) => traditions.includes(key)),
+    };
+    entryMeta.push(line);
+    meta.push(line);
+  }
+
+  const ranks = TRAIT_TIERS.map((rank, index) => {
+    const { text, parts, usedDescription } = summarizeRank(entry.tiers[rank], names);
+    return {
+      tier: rank, label: rank[0].toUpperCase() + rank.slice(1), learned: index <= selected,
+      summary: text, parts, usedDescription,
+    };
+  });
+  return { kind: entry.source, name: compactTraitName(entry), meta, entryMeta, ranks };
 }
