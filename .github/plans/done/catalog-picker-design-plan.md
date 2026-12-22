@@ -902,7 +902,10 @@ decisions below keep the picker-specific reasoning.
   `Text/Default` — "Feint (free; precise or short weapons): Perform a
   Feint attack." Implementation note: the 14 trigger keys (`onHit`,
   `onAttacked`, `onProne`, …) and `appliesTo` need human phrases in
-  both locales (a small lookup table, parent step 4). Built on the
+  both locales (a small lookup table, parent step 4). **Follow-up
+  (2026-12-22):** the [parent plan](../catalog-picker-dialog-plan.md)
+  moved this to 3c-i / 3c-iii (S3c-9, phrase table); Russian wording
+  remains author-owned. D29 moves the description to the tooltip. Built on the
   Molecules sheet (block `1504:311`): `Molecules/Meta line` (`1504:299`;
   Kind = Pair; TEXT Label, Value; the Kind line variant was removed in
   the revision),

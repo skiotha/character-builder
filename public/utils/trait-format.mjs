@@ -11,6 +11,7 @@
  * @property {(id: string) => VocabularyEntry} secondary
  * @property {(id: string) => string} weaponType
  * @property {(id: string) => string} quality
+ * @property {(id: string) => boolean} hasWeapon
  * @property {(id: string) => string} weapon
  * @property {(id: string) => string} armor
  * @property {(id: string) => string} trigger - For manual, the SA mark's label, not a condition.
@@ -22,10 +23,21 @@
  * @property {unknown[]} [appliesTo]
  * @property {object[]} [condition]
  *
+ * @typedef {object} CatalogAction
+ * @property {string} id
+ * @property {string} name
+ * @property {string} trigger
+ * @property {string} [description]
+ * @property {boolean} [isFree]
+ * @property {unknown[]} [appliesTo]
+ *
  * @typedef {object} CompactPart
  * @property {string} text - Plain text, including the trailing * when marked.
  * @property {"conditional"|"see description"|null} marker - Accessible name of the *.
- * @property {string[]} descriptions - Original effect text for the tooltip.
+ * @property {string[]} descriptions - Original tooltip text.
+ *
+ * @typedef {CompactPart & {kind: "specialAttack"|"reaction", markLabel: string,
+ *   name: string, conditions: string, description: string}} CompactAction
  */
 
 /**
@@ -42,22 +54,26 @@ export function createTraitNames({ vocabulary, qualities, weapons, armor }) {
     return entry;
   }
 
-  function names(kind, entries) {
-    const index = new Map(entries.map((entry) => [entry.id, entry.name]));
+  function indexNames(entries) {
+    return new Map(entries.map((entry) => [entry.id, entry.name]));
+  }
+  function names(kind, index) {
     return (id) => {
       if (!index.has(id)) throw new RangeError(`Unknown ${kind}: ${id}`);
       return index.get(id);
     };
   }
 
+  const weaponNames = indexNames(weapons);
   return {
     attribute: (id) => word("primary", id),
     secondary: (id) => word("secondary", id),
     weaponType: (id) => word("weaponType", id).name,
     trigger: (id) => word("trigger", id).name,
-    quality: names("quality", qualities),
-    weapon: names("weapon", weapons),
-    armor: names("armor", armor),
+    quality: names("quality", indexNames(qualities)),
+    hasWeapon: (id) => weaponNames.has(id),
+    weapon: names("weapon", weaponNames),
+    armor: names("armor", indexNames(armor)),
   };
 }
 
@@ -122,6 +138,10 @@ function grantText({ target, modifier, description }, names) {
   }
 }
 
+function isWeaponGate(predicate) {
+  return predicate && typeof predicate === "object" && "kind" in predicate && predicate.kind !== "any";
+}
+
 /**
  * A real weapon predicate on a secondary withholds the amount entirely
  * (ES §conditional-secondary). Other gates qualify the grant, not its units.
@@ -131,9 +151,7 @@ function grantText({ target, modifier, description }, names) {
  */
 export function summarizeEffect(effect, names) {
   const descriptions = effectDescriptions([effect]);
-  const scoped = effect.appliesTo?.some((predicate) =>
-    predicate && typeof predicate === "object" && "kind" in predicate && predicate.kind !== "any"
-  );
+  const scoped = effect.appliesTo?.some(isWeaponGate);
   const withheld = !effect.target || (effect.target.kind === "secondary" && scoped);
   const grant = withheld ? "" : grantText(effect, names);
   if (!grant) return { text: "*", marker: "see description", descriptions };
@@ -143,15 +161,71 @@ export function summarizeEffect(effect, names) {
   return { text: grant, marker: null, descriptions };
 }
 
+/** Empty means unrestricted; null withholds the entire restriction, never just one alternative. */
+function weaponRestriction(appliesTo, names) {
+  const gates = appliesTo.filter(isWeaponGate);
+  // Mixed kinds can contradict the authored rule (NB-79). Never infer OR.
+  if (gates.some(({ kind }) => kind !== gates[0].kind)) return null;
+  const phrases = [];
+  for (const { kind, values } of gates) {
+    switch (kind) {
+      case "type":
+        phrases.push(values.map(names.weaponType).join(" or "));
+        break;
+      case "quality":
+        phrases.push(`${values.map(names.quality).join(" or ").toLowerCase()} weapons`);
+        break;
+      case "id":
+        if (!values.every(names.hasWeapon)) return null; // NB-81
+        phrases.push(values.map(names.weapon).join(" or "));
+        break;
+      default:
+        throw new RangeError(`Unknown weapon predicate: ${kind}`);
+    }
+  }
+  return phrases.join(" and ");
+}
+
 /**
- * Format one rank's own passive effects. An authored summary covers only
- * the narrative part. Use the rank description only when neither is present.
- * @param {{effects?: CatalogEffect[], summary?: string, description?: string}} rank
+ * Keep the mark and Term tooltip fields separate for the picker as well as
+ * the full plain-text line. Per-use effects stay in the authored description
+ * (ES §actions-declarative), never in the rank's passive grants.
+ * @param {CatalogAction} action
  * @param {TraitNames} names
- * @returns {{text: string, parts: CompactPart[], usedDescription: boolean}}
+ * @returns {CompactAction}
+ */
+export function summarizeAction(action, names) {
+  const name = authored(action.name);
+  if (!name) throw new RangeError(`Missing action name: ${action.id}`);
+  const description = authored(action.description);
+  const manual = action.trigger === "manual";
+  const trigger = names.trigger(action.trigger);
+  const restriction = weaponRestriction(action.appliesTo ?? [], names);
+  const conditions = [manual ? "" : trigger, action.isFree ? "free" : "", restriction]
+    .filter(Boolean).join("; ");
+  const marker = restriction === null ? "see description" : null;
+  const heading = conditions ? `${name} (${conditions})` : name;
+  const line = description ? `${heading}: ${description}` : heading;
+  return {
+    kind: manual ? "specialAttack" : "reaction",
+    markLabel: manual ? trigger : "Reaction",
+    name, conditions, description,
+    text: marker ? `${line} *` : line,
+    marker,
+    descriptions: description ? [description] : [],
+  };
+}
+
+/**
+ * Format one rank's own grants. An authored summary covers only
+ * the narrative part. Use the rank description only when neither is present.
+ * @param {{effects?: CatalogEffect[], specialAttacks?: CatalogAction[], reactions?: CatalogAction[],
+ *   summary?: string, description?: string}} rank
+ * @param {TraitNames} names
+ * @returns {{text: string, parts: (CompactPart|CompactAction)[], usedDescription: boolean}}
  */
 export function summarizeRank(rank, names) {
-  /** @type {CompactPart[]} */
+  /** @type {(CompactPart|CompactAction)[]} */
   const parts = [];
   const withheld = [];
   const prose = [];
@@ -178,6 +252,9 @@ export function summarizeRank(rank, names) {
       qualities.set(key, part);
     }
     parts.push(part);
+  }
+  for (const action of [...rank.specialAttacks ?? [], ...rank.reactions ?? []]) {
+    parts.push(summarizeAction(action, names));
   }
 
   const summary = authored(rank.summary);

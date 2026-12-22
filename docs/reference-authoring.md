@@ -275,7 +275,7 @@ rejected by the lint.
 The compact formatter treats `[placeholder]` as absent. Without a summary,
 a prose-only rank uses its rank `description`; a mixed rank keeps the
 mechanical text and adds `*` for the missing prose. Do not author that
-marker yourself. Structured weapon and armor conditions also get `*`;
+marker yourself. Structured weapon and armor conditions on passive effects also get `*`;
 weapon-gated secondaries get the marker **instead of** a number because
 the engine skips them (ES §conditional-secondary). Keep the full condition
 in the effect's `description` for the tooltip.
@@ -1212,6 +1212,13 @@ similar bespoke armor-bypassing strikes.
 `WeaponPredicate[]` vocabulary as effects (§10). `[{ "kind": "any" }]`
 is the canonical "any carried weapon" form for slot-bound actions;
 omit on innate / monster attacks that don't depend on what's carried.
+
+**Action lines.** Supply a short localized `description` for the action
+name's tooltip, including per-use effects. The formatter adds the trigger
+phrase (or the special attack mark), `free` and weapon restrictions, e.g.
+`Feint (free; precise or short weapons): Perform a Feint attack.` Mixed
+predicate kinds (NB-79) or a missing weapon id (NB-81) withhold the whole
+weapon phrase and add `*` rather than suggesting a different restriction.
 
 ```jsonc
 {

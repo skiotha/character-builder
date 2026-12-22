@@ -19,6 +19,13 @@
 
 ## MEDIUM — Address During Engine Work
 
+### NB-79. Off-Hand Strike needs OR across weapon predicate kinds
+- **Where:** `reference/abilities.{en,ru}.json`, `double-strike.novice.specialAttacks` (`double-strike-off-hand-strike`); `WeaponPredicate` and `Action.appliesTo` in `src/rpg-types.mts`, `matchesPredicates` in `src/rules/applicator.mts`. See ES §per-slot-fanout and ES §actions-declarative.
+- **Decision (2026-12-22):** the novice attack accepts a weapon with the `short` quality **or** a weapon of type `light`. Both descriptions say OR. Two predicate entries mean AND; `values[]` can express alternatives only within one kind. The action passes through to consumers verbatim; the builder does not execute it.
+- **Evidence:** applying the matcher to the action's predicates and the real weapons accepts Stiletto (both) but rejects Battle Fan, Battle Heels, War Claws and Natural Weapon (short only). All current light weapons are also short. A formatter following the data would contradict the prose.
+- **Resolution:** support alternatives across kinds without changing existing AND lists; update both locales, validation, consumers and predicate wording together. Cover short-only, light-only, both and neither. Do not special-case the action in the formatter. The separate Defense effect is covered by NB-34.
+- **Status:** ⚠️ Open — blocks step 4 of the catalog picker plan. Until then, the formatter withholds mixed-kind restrictions and marks the description. Filed 2026-12-22.
+
 ### NB-75. Flags have no registry, and nothing checks catalog flag names
 - **Where:** `src/rpg-types.mts` (`EffectFlag` union, 26 ids), `src/rules/effects.mts` (`parseTarget` `case "flag"`: `name: name as never`), `reference/abilities.{en,ru}.json`, `reference/spells.{en,ru}.json`, `reference/boons.{en,ru}.json`.
 - **Impact:** A flag has an id and nothing else: no display name, no description, no home for localized text. The union is a compile-time type only; the parser casts any non-empty string, and no lint ties the flag names used in the catalogs to the union, so a typo in a catalog flag compiles, loads and reaches siblings as a flag nobody knows. Today 22 flag names appear in ability effects (23 with spells) and 3 union members are unused (`poisonResistance`, `knowledge:world:geography`, `knowledge:world:underworld`). The picker formatter falls back to each effect's own `description` as the flag's label (decided 2026-12-22), which is why the gap is not blocking.
@@ -41,6 +48,11 @@
 
 ## LOW — Track But Not Blocking
 
+### NB-81. One-handed axe missing from the weapon catalog
+- **Where:** `reference/weapons.{en,ru}.json`, `reference/abilities.{en,ru}.json` (`axe-patterns`, all three attacks and the adept damage effect).
+- **Impact:** One-handed axes exist in the world, but only `two_handed_axe` of the two allowed ids (`axe`, `two_handed_axe`) has a catalog entry. The formatter marks the restriction rather than listing only the two-handed option.
+- **Status:** ⚠️ Open — non-blocking authoring gap (2026-12-22). Author the one-handed axe in both locales and verify both names appear on the action lines.
+
 ### NB-14. 📋 Rune reference data (`runes.*.json`) was never authored
 - **Where:** `reference/` — no `runes.{en,ru}.json` exists. Originally scoped in deferred-tasks §2 alongside the weapons + armor catalogs (both long shipped; entry slimmed to the runes orphan in the Chunk-H.4 sweep, 2026-09-01).
 - **Impact:** Runes (max 3 runic tattoos per character) have no catalog, no schema field, and no engine representation; they exist only in the rules vault. Nothing consumes them today.
@@ -53,13 +65,6 @@
 - **Impact:** The chosen creature category is a play-time condition. Nothing in the two `baseDamage` effects distinguishes them from permanent growth. `test/rules/registry.test.mts` shows +d4 then another +d2 on every carried weapon. The compact card can report the rank's grant, but cannot infer a conditional marker from that data.
 - **Decision needed:** Keep session state with siblings (ES §out-of-engine). Decide whether to move this growth to Tier C for them to apply, or retain a structured grant with an explicit conditional hint for the card and a clear rule for when siblings count it. Check matching and non-matching opponents without double-counting growth. Do not infer conditions from localized prose or trait ids.
 - **Status:** ⏸️ Deferred — recorded 2026-12-22; no change to catalog grants or resolution yet.
-
-### NB-79. Off-Hand Strike needs OR across weapon predicate kinds
-- **Where:** `reference/abilities.{en,ru}.json`, `double-strike.novice.specialAttacks` (`double-strike-off-hand-strike`); `WeaponPredicate` and `Action.appliesTo` in `src/rpg-types.mts`, `matchesPredicates` in `src/rules/applicator.mts`. See ES §per-slot-fanout and ES §actions-declarative.
-- **Decision (2026-12-22):** the novice attack accepts a weapon with the `short` quality **or** a weapon of type `light`. Both descriptions say OR. Two predicate entries mean AND; `values[]` can express alternatives only within one kind. The action passes through to consumers verbatim; the builder does not execute it.
-- **Evidence:** applying the matcher to the action's predicates and the real weapons accepts Stiletto (both) but rejects Battle Fan, Battle Heels, War Claws and Natural Weapon (short only). All current light weapons are also short. A formatter following the data would contradict the prose.
-- **Resolution:** support alternatives across kinds without changing existing AND lists; update both locales, validation, consumers and predicate wording together. Cover short-only, light-only, both and neither. Do not special-case the action in the formatter. The separate Defense effect is covered by NB-34.
-- **Status:** ⏸️ Deferred — revisit before formatting mixed action predicates. Filed 2026-12-22.
 
 ### NB-73. Growth of an action's own die has no representation
 - **Where:** `reference/abilities.{en,ru}.json` (`composite-weapon-mastery.adept`), `reference/qualities.{en,ru}.json` (`composite`, `long`, `entangling` reactions), `src/rules/effects.mts` (action `damage` / `damageBonus` parsing).

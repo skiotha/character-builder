@@ -16,8 +16,8 @@ recorded 2026-12-19 (see "Step-2½ decisions"); step 2½ done 2026-12-19.
 Step-3 decisions recorded 2026-12-19 (see "Step-3 decisions"); step 3 is
 split into 3a / 3b / 3c (S3-6) and is still open. Step-3c decisions
 recorded 2026-12-22 (see "Step-3c decisions"): 3c splits into 3c-i – 3c-iv
-and a units step 3d joins it. 3c-i, 3d and 3c-ii done 2026-12-22;
-3c-iii is next. Blocks
+and a units step 3d joins it. 3c-i, 3d, 3c-ii and 3c-iii done 2026-12-22;
+3c-iv is next. Step 3e (NB-79) gates step 4. Blocks
 [`phase6-chunkI-plan.md`](./phase6-chunkI-plan.md) step 3, which is now a
 pointer here.
 **Owner:** user (design authority + catalog authoring) + agent
@@ -780,7 +780,10 @@ is rewritten (see step 3c below). Gaps found on the way are filed as
   (NB-77), later.
 - **S3c-9. Phrase table.** Trigger labels and standalone weapon types
   agreed and cataloged in 3c-i; 3c-iii composes them with `isFree` and
-  the remaining predicate wording. Revisit NB-79 before mixed predicates.
+  the remaining predicate wording. **Settled 2026-12-22:** keep 3c-iii
+  formatter-only. Withhold the entire weapon phrase and mark the line
+  `*` ("see description") for mixed kinds until step 3e (NB-79), or
+  when any weapon id has no catalog name (one-handed axe, NB-81).
 - **S3c-10. 3c is split** into 3c-i – 3c-iv, plus the units step 3d (see
   the steps). Each is its own commit with its own confirmation stop.
 
@@ -832,7 +835,7 @@ Weapon-type names are in `reference/vocabulary.en.json`. `light` is
 | S3-6: one plan, three sub-steps (3a – 3c) | 3c carries more than one open design question and the units work | S3-6 amended in place: 3c splits and a units step is added |
 | ADR-016, `done/phase6-chunkF-prereqs-plan.md`: `deep_wounds` adds `+1` to `baseDamage` | The registry authors it on `bonusDamage`, the right field for a flat amount (`baseDamage` is the die) | ADR-016 amended in place (NB-71); the archived plan stays as history |
 | ES "Gameplay loop": damage on a hit is "the weapon's damage plus accumulated bonus damage", one number | Damage and armor are dice with four kinds of change (S3c-8) | Reworded in place; `ES §dice-conventions` added; authoring guide updated in 3d |
-| Design plan D16: the trigger keys and `appliesTo` need phrases "assigned to parent step 4" | The phrase table is a 3c deliverable (S3c-9) | Pointer left in D16's follow-up when 3c-iii lands |
+| Design plan D15 (referenced by D16): the trigger keys and `appliesTo` need phrases "assigned to parent step 4" | The phrase table is a 3c deliverable (S3c-9) | Pointer added at the original D15 action-line note |
 
 ## Open items (settle at the step named)
 
@@ -1192,9 +1195,8 @@ revisited during planning of their owning steps, not deferred to close-out.
   is amended by S3c-1). Split on
   2026-12-19 into three sub-steps (S3-6), run in this order, each its own
   commit and confirmation stop. 3b cites what 3a records; 3c depends on
-  neither but carries the design risk, so it runs last and alone. On
-  2026-12-22 3c split further into 3c-i – 3c-iv and the units step 3d was
-  added (S3c-10).
+  neither. On 2026-12-22 3c split further into 3c-i – 3c-iv, with 3d
+  for units (S3c-10) and 3e for weapon predicates before step 4 (NB-79).
   - **Step 3a — Server ceiling + ledger docs.** An `unspent ≤ total`
     validator on the `experience` schema field (S2½-2), fired through the
     cross-field pass at creation and on PATCHes touching `experience.*`
@@ -1344,6 +1346,17 @@ revisited during planning of their owning steps, not deferred to close-out.
       quality / id predicate wording. Revisit NB-79 before mixed predicates.
       Mighty Blow's `effects[]` are per-use, not rank passives; its
       description already includes the extra growth.
+
+      > ✅ **Completed 2026-12-22.** Divergences from the text above:
+      > - `summarizeAction` returns the full line plus `kind`, `markLabel`,
+      >   `name`, `conditions`, `description` for the D29 picker (description
+      >   in the Term tooltip), and the same marker and tooltip fields as
+      >   passive parts. `summarizeRank` adds this rank's attacks then
+      >   reactions after passives, before prose. No cumulative rewrites.
+      > - S3c-9 records the two marker cases. NB-79 is a separate step 3e,
+      >   not a formatter workaround; NB-81 is non-blocking authoring.
+      >   Step 4 must carry the marker through to the rendered entry.
+
     - **3c-iv — Meta lines and assembly.** The Attributes line (`check` ∪
       `setBase` swap targets, abbreviated; implied Resolute on spells), the
       Traditions line, the preview's Equipment line from
@@ -1408,9 +1421,29 @@ revisited during planning of their owning steps, not deferred to close-out.
     >   No migration or schema-version change pre-launch.
 
     **Run order (decided 2026-12-22):** 3c-i → 3d → 3c-ii → 3c-iii →
-    3c-iv, so 3c-ii derives the damage and armor lines with units instead
+    3c-iv → 3e, so 3c-ii derives the damage and armor lines with units instead
     of describing them.
-- **Step 4 — Traits picker (view mode).** `trait-list.mjs` becomes a real
+  - **Step 3e — Weapon predicate alternatives (NB-79; required before
+    step 4, decided 2026-12-22).** Choose an explicit way to express OR
+    across kinds **alongside** AND, including an OR group within an AND
+    list. Preserve existing AND across entries, OR within `values[]` and
+    `any` semantics. Do not infer OR from mixed kinds, prose or action ids.
+    - Update `WeaponPredicate`, parsing, validation / reference lint,
+      `matchesPredicates`, affected consumers and the formatter together.
+      Keep actions declarative (ES §actions-declarative); update the digest
+      (including ES §per-slot-fanout), ADR-015 and reference authoring
+      §§10–11. Check sibling contract impact.
+    - Author novice Off-Hand Strike in both locales as quality `short` OR
+      type `light`. Do not change the separate Defense effect (NB-34).
+      Replace the interim mixed-kind marker with faithful, unambiguous
+      grouping in the action line. Keep the missing-name path (NB-81).
+    - **Done when:** short-only, light-only and both qualify; a weapon
+      with neither does not. Test unchanged AND lists, OR combined with AND,
+      malformed groups, action pass-through and both locales. Verify the
+      browser formatter reads `free; short or light weapons` for novice
+      Off-Hand Strike. Run typecheck and the full suite; resolve NB-79.
+- **Step 4 — Traits picker (view mode).** **Blocked on step 3e (NB-79).**
+  `trait-list.mjs` becomes a real
   editor on `createCatalogCache(api.getTraits)`: vacant card opens
   `openCatalogDialog` with all traits minus learned ids (decision 13),
   filter groups `source` (ability / spell) and tradition (open item B) —
@@ -1571,7 +1604,8 @@ revisited during planning of their owning steps, not deferred to close-out.
   commands in PowerShell.
 - Server behaviour changes in step 1 (defaults, derived traditions,
   validator removal), step 3a (the `unspent ≤ total` ceiling, S2½-2),
-  3c-i (vocabulary endpoint) and 3d (damage and armor units).
+  3c-i (vocabulary endpoint), 3d (damage and armor units) and 3e (weapon
+  predicate alternatives).
   Reassess that boundary if
   the concurrency or creation-guard decisions need more;
   data-contracts / schema-serializer tests confirm the learned-entry wire
@@ -1620,9 +1654,10 @@ empty list is fine — state it explicitly.
   - [ ] Step 3c — Compact trait formatter
     - [x] Step 3c-i — Vocabulary and names _(2026-12-22)_
     - [x] Step 3c-ii — Effect and rank lines _(2026-12-22)_
-    - [ ] Step 3c-iii — Action lines
+    - [x] Step 3c-iii — Action lines _(2026-12-22)_
     - [ ] Step 3c-iv — Meta lines and assembly
   - [x] Step 3d — Damage and armor units _(2026-12-22; after 3c-i, before 3c-ii)_
+  - [ ] Step 3e — Weapon predicate alternatives (NB-79; gates step 4)
 - [ ] Step 4 — Traits picker (view mode)
 - [ ] Step 5 — Talents picker (view mode)
 - [ ] Step 6 — Creation mode (shared staged draft)
