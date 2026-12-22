@@ -46,6 +46,7 @@ The Nagara Character Builder is a web application for creating and managing RPG 
 │   │   reference/{weapons,armor,runes}.{en,ru}.json            │      │
 │   │   reference/qualities.{en,ru}.json   (ADR-016)            │      │
 │   │   reference/statuses.{en,ru}.json                          │      │
+│   │   reference/vocabulary.{en,ru}.json                        │      │
 │   └───────────────────────────────────────────────────────────┘      │
 │                                                                      │
 │   ┌───────────────────────────────────────────────────────────┐      │
@@ -111,6 +112,7 @@ One handler per API action. Each receives `(req, res, ...)` and is responsible f
 | `handleGetArmor`        | `/api/v1/armor`                   | GET    |
 | `handleGetQualities`    | `/api/v1/qualities`               | GET    |
 | `handleGetStatuses`     | `/api/v1/statuses`                | GET    |
+| `handleGetVocabulary`   | `/api/v1/vocabulary`              | GET    |
 | `handleValidateDM`      | `/api/v1/validate-dm`             | POST   |
 | `handleGetSchema`       | `/api/v1/schema`                  | GET    |
 
@@ -122,10 +124,13 @@ One handler per API action. Each receives `(req, res, ...)` and is responsible f
 > `/statuses` is a single-source endpoint backed by `reference/statuses.{en,ru}.json`
 > (user-facing status descriptions for sibling apps; the engine treats statuses as
 > opaque `EffectFlag` tokens — see `src/rpg-types.mts`).
+> `/vocabulary` serves card labels and trigger phrases; missing Russian
+> attribute abbreviations come from the independently cached English catalog.
 > Reference JSON files live in `reference/` (not `data/`) and are **not** served as
 > static files — only via these API endpoints. A locale-drift lint test
 > (`test/reference-locale-drift.test.mts`) keeps the `{en,ru}` pairs structurally
-> aligned (same id set + ordering; only `name`, `description`, `tags` may differ).
+> aligned (same id set + ordering; localized fields per
+> [reference-authoring §0.1](reference-authoring.md)).
 
 > **Note:** View endpoints (`/api/v1/view/`) were removed.
 > The server is now a pure JSON API. Client renders all views from data
@@ -210,9 +215,10 @@ when authoring or revising mechanics.
 
 ### 3.11 Reference Catalog
 
-Machine-readable JSON catalogues of the rules content the engine consumes
+Machine-readable JSON catalogues of rules content and display vocabulary
 (`reference/`). This is the **structured** companion to the prose vault:
-abilities, spells, talents (boons/sins), rituals, weapons, and armor —
+abilities, spells, talents (boons/sins), rituals, weapons, armor, qualities,
+statuses and vocabulary —
 each per locale.
 
 - **Structure:** `reference/{topic}.{locale}.json` — flat, locale-as-suffix

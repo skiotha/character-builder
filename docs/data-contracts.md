@@ -469,6 +469,7 @@ it to render all character-related forms from `(schema, data, role)`.
 | `GET`  | `/weapons`          | none | `reference/weapons.{locale}.json`             |
 | `GET`  | `/armor`            | none | `reference/armor.{locale}.json`               |
 | `GET`  | `/qualities`        | none | `reference/qualities.{locale}.json` (ADR-016) |
+| `GET`  | `/vocabulary`       | none | card labels and abbreviations ([authoring §0.9](reference-authoring.md)) |
 
 All reference endpoints accept `?locale=` (`en`/`ru`); fall back to
 `Accept-Language`, then to `en`. Unknown locales return `400`. Files
@@ -477,7 +478,9 @@ under `reference/` are **not** served as static files.
 A locale-drift lint test (`test/reference-locale-drift.test.mts`) keeps
 the `{en,ru}` pairs structurally aligned: same id set, same ordering,
 and only the allowlisted localized fields (`name`, `description`,
-`tags`) may differ. The engine never reads any of those fields.
+`tags`, `summary`, `shortName`, `abbr`) may differ. These fields do not
+determine mechanics. Compact trait headings may use `shortName`; full
+entries retain `name`.
 
 ### 3.4 Other
 

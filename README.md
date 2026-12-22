@@ -110,6 +110,7 @@ client renders all views from `(schema, data, role)` — see
 - `GET /api/v1/rituals` — ritual catalogue
 - `GET /api/v1/weapons` — weapon catalogue
 - `GET /api/v1/armor` — armor catalogue
+- `GET /api/v1/vocabulary` — card attribute names and abbreviations, weapon types and triggers
 
 ### DM & Recovery
 

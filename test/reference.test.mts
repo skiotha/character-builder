@@ -62,6 +62,26 @@ describe("getTopic (single-source)", () => {
     assert.equal(reloaded[0]?.id, "ritual-b");
   });
 
+  it("fills only missing vocabulary abbreviations, tracking edits to English", async () => {
+    const quick = { id: "quick", kind: "primary", name: "Quick", abbr: "Qck" };
+    const strong = { id: "strong", kind: "primary", name: "Strong", abbr: "Str" };
+    const ru = [
+      { id: "strong", kind: "primary", name: "Сила", abbr: "Сил" },
+      { id: "quick", kind: "primary", name: "Скорость" },
+    ];
+    await writeRef("vocabulary.en.json", [quick, strong]);
+    await writeRef("vocabulary.ru.json", ru);
+    assert.deepEqual(await ref.getTopic("vocabulary", "ru"), [
+      ru[0], { ...ru[1], abbr: "Qck" },
+    ]);
+    await writeRef("vocabulary.en.json", [{ ...quick, abbr: "Qui" }, strong]);
+    const future = new Date(Date.now() + 5_000);
+    await fs.utimes(path.join(tempDir.referenceDir, "vocabulary.en.json"), future, future);
+    assert.deepEqual(await ref.getTopic("vocabulary", "ru"), [
+      ru[0], { ...ru[1], abbr: "Qui" },
+    ]);
+  });
+
   it("qualities: throws on duplicate id within a single locale (ADR-016)", async () => {
     await writeRef("qualities.en.json", [{ id: "padded" }, { id: "padded" }]);
     const future = new Date(Date.now() + 15_000);

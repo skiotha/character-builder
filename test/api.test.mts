@@ -1214,6 +1214,19 @@ describe("GET /api/v1/statuses", () => {
   });
 });
 
+describe("GET /api/v1/vocabulary", () => {
+  it("serves card vocabulary and rejects unsupported locales", async () => {
+    const res = await fetch(`${BASE}/api/v1/vocabulary?locale=en`);
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), [
+      { id: "quick", kind: "primary", name: "Quick", abbr: "Qck" },
+    ]);
+    const invalid = await fetch(`${BASE}/api/v1/vocabulary?locale=fr`);
+    assert.equal(invalid.status, 400);
+    await invalid.text();
+  });
+});
+
 describe("GET /api/v1/abilities", () => {
   it("returns 404 (endpoint removed)", async () => {
     const res = await fetch(`${BASE}/api/v1/abilities`);

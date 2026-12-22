@@ -271,6 +271,18 @@ export async function getArmor() {
   return await response.json();
 }
 
+/**
+ * Fetch card vocabulary at `CATALOG_LOCALE`. Throws on a non-2xx response.
+ * @returns {Promise<{id: string, kind: string, name: string, abbr?: string}[]>}
+ */
+export async function getVocabulary() {
+  const response = await fetch(`${API_BASE}/vocabulary?locale=${CATALOG_LOCALE}`);
+  if (!response.ok) {
+    throw new Error(`Vocabulary catalog fetch failed: ${response.status}`);
+  }
+  return await response.json();
+}
+
 let cachedSchemaETag = null;
 let cachedSchema = null;
 

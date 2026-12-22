@@ -100,7 +100,7 @@ const KNOWN_MODIFIER_TYPES = new Set<string>([
 // Mirrors the `TriggerKind` union (ADR-015 §5). Runtime membership set
 // for the fail-fast action deserializer; the engine treats every value
 // as opaque (only `"manual"` routes an action into `SpecialAttack[]`).
-const KNOWN_TRIGGERS = new Set<string>([
+export const KNOWN_TRIGGERS: ReadonlySet<string> = new Set([
   "manual",
   "onHit",
   "onMiss",

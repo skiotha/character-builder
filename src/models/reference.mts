@@ -17,6 +17,7 @@ const SINGLE_TOPICS = [
   "armor",
   "qualities",
   "statuses",
+  "vocabulary",
 ] as const;
 type SingleTopic = (typeof SINGLE_TOPICS)[number];
 
@@ -66,12 +67,12 @@ async function loadFile(
 }
 
 /**
- * Read a single-source reference topic (rituals, weapons, armor, qualities).
- * Cached per (topic, locale) and invalidated by mtime. The `qualities`
+ * Cache each raw catalog independently so a change to either locale
+ * refreshes the vocabulary fallback. The `qualities`
  * topic additionally asserts id-uniqueness on load (ADR-016: single
  * namespace, no weapon/armor split).
  */
-async function getTopic(
+async function getRawTopic(
   topic: SingleTopic,
   locale: Locale,
 ): Promise<ReferenceEntry[]> {
@@ -102,6 +103,27 @@ async function getTopic(
   singleCache.set(key, loaded);
   console.log(`[Reference] Cache updated: ${topic}.${locale}`);
   return loaded.entries;
+}
+
+/** Fill missing localized abbreviations by id without changing either cache. */
+async function getTopic(
+  topic: SingleTopic,
+  locale: Locale,
+): Promise<ReferenceEntry[]> {
+  if (topic !== "vocabulary" || locale === "en") {
+    return getRawTopic(topic, locale);
+  }
+  const [localized, english] = await Promise.all([
+    getRawTopic(topic, locale),
+    getRawTopic(topic, "en"),
+  ]);
+  const abbreviations = new Map(english.map((entry) => [entry.id, entry.abbr]));
+  return localized.map((entry) => {
+    const abbr = abbreviations.get(entry.id);
+    return entry.abbr === undefined && abbr !== undefined
+      ? { ...entry, abbr }
+      : entry;
+  });
 }
 
 /**

@@ -5,7 +5,7 @@
 > (typed effect targets), ADR-016 (quality registry).
 
 This document is the single source of truth for **how to fill in an entry**
-in any of the nine reference files:
+in any of the reference catalogs:
 
 ```
 reference/abilities.{en,ru}.json
@@ -17,6 +17,7 @@ reference/weapons.{en,ru}.json
 reference/armor.{en,ru}.json
 reference/qualities.{en,ru}.json
 reference/statuses.{en,ru}.json
+reference/vocabulary.{en,ru}.json
 ```
 
 It assumes you've read ADR-014 (per-slot combat) and ADR-015 (typed effect
@@ -35,6 +36,8 @@ allowlisted localized fields:
 - `description`
 - `tags`
 - `summary` (per trait rank, §0.8)
+- `shortName` (per trait, §0.8)
+- `abbr` (attribute vocabulary, §0.9)
 
 These may differ in length, content, or **presence** (e.g. you may
 skip `description` in one locale). Everything else — ids, ordering, all
@@ -111,8 +114,8 @@ mechanic in `description` and let the GM / sibling app handle it.
 
 ### 0.6 The localized-field rule
 
-**Engine code MUST NOT branch on `name`, `description`, `tags`, or
-`summary`.** If you
+**Engine code MUST NOT branch on `name`, `description`, `tags`,
+`summary`, `shortName` or `abbr`.** If you
 find yourself wanting to encode mechanics in a description string, stop and
 add a real `target`/`modifier`. Descriptions are for humans only.
 
@@ -130,8 +133,7 @@ Optional keys read by the character builder's catalog picker, its sheet
 cards and sibling apps. **None of them changes how the engine resolves
 effects.** Placement and vocabulary are checked by
 [`test/rules/reference-lint.test.mts`](../test/rules/reference-lint.test.mts)
-(`checkPickerMetadata`); its `todo` test lists every entry still missing
-required metadata.
+(`checkPickerMetadata`); required metadata is checked separately.
 
 | Key                 | Where                                                     | Localized | Value |
 | ------------------- | --------------------------------------------------------- | --------- | ----- |
@@ -141,9 +143,19 @@ required metadata.
 | `startingEquipment` | ability entry                                             | no        | non-empty array of `{ kind, id, count? }` catalog references |
 | `check`             | Tier B / C objects in `tiers.<rank>.effects[]` on abilities / spells; entry on boons / sins | no | non-empty array of unique primary attribute keys |
 | `summary`           | `tiers.<rank>` on abilities / spells                      | yes       | one short card line, ≤ 140 characters |
+| `shortName`         | ability or spell entry                                    | yes       | optional non-empty compact heading |
 
 "Localized: no" means the value is structural: identical in both locale
 files (§0.1). "Localized: yes" keys are on the drift allowlist.
+
+#### `shortName`
+
+Use only where a full heading is too long for a compact card, e.g.
+`"shortName": "Naval Warfare"` for "Naval Warfare and Artillery".
+There is no cross-locale fallback. Without an override, entries whose ids
+start with `exceptional-attribute-` or `mystical-tradition-` drop the first
+localized `Prefix:` if present; all others keep `name` verbatim, even with
+a colon. Full entries, search and tooltips always use `name`.
 
 #### Tradition keys
 
@@ -279,6 +291,25 @@ Style, so cards read alike:
 Example — *Medic*, master (vault: "Healing without supplies won't exceed
 d8, with supplies no more than d10; even failures heal d4 or d6"):
 `Heal cap d8, or d10 with supplies; failed attempts still heal d4/d6`
+
+### 0.9 Card vocabulary (`vocabulary.{en,ru}.json`)
+
+`GET /api/v1/vocabulary` serves display-only entries `{ id, kind, name, abbr? }`.
+Keep ids unique across this catalog and in the same order in both locales.
+`id` and `kind` are structural; `name` is required and non-empty.
+
+| `kind` | `id` source | `name` and `abbr` |
+| --- | --- | --- |
+| `primary` | primary attribute keys | Full name and abbreviation, e.g. `Quick`, `Qck` |
+| `secondary` | secondary formula keys | Full name and abbreviation, e.g. `Pain Threshold`, `PTh` |
+| `weaponType` | distinct `type` values in the weapon catalog | Standalone category phrase, e.g. `bows` or `light weapons` (not the `short` quality) |
+| `trigger` | every `TriggerKind` | Condition phrase without punctuation, e.g. `when attacked`; `manual` names the Special Attack mark, not a condition |
+
+Only attributes take `abbr`. English requires it; a missing Russian
+abbreviation is reported by lint and filled by id from English at load
+time. Author trigger translations in `name` itself. `isFree` is a separate
+action flag, not a trigger. Do not duplicate item, quality or tradition
+names here: use the weapon, armor, quality and tradition ability entries.
 
 ---
 

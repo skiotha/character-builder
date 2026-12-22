@@ -6,9 +6,11 @@ import path from "node:path";
 import {
   deserializeAction,
   deserializeEffect,
+  KNOWN_TRIGGERS,
 } from "../../src/rules/effects.mts";
 
 import { REFERENCE_DIR, LOCALES } from "#config";
+import { SECONDARY_FORMULAS } from "../../src/rules/attributes.mts";
 
 import type { PrimaryAttributeName } from "#rpg-types";
 
@@ -94,6 +96,44 @@ void _primaryExhaustive;
 const PRIMARY_SET: ReadonlySet<string> = new Set(PRIMARY_ATTRIBUTES);
 const AVAILABILITY_VALUES: ReadonlySet<string> = new Set(["creation", "faction"]);
 
+/** Check the raw files, before the loader supplies English abbreviations. */
+function checkVocabulary(
+  vocabulary: Entry[],
+  weapons: Entry[],
+  locale: string,
+): string[] {
+  const errors: string[] = [];
+  const expected = new Map<string, string>();
+  for (const id of PRIMARY_ATTRIBUTES) expected.set(id, "primary");
+  for (const id of Object.keys(SECONDARY_FORMULAS)) expected.set(id, "secondary");
+  for (const id of KNOWN_TRIGGERS) expected.set(id, "trigger");
+  for (const weapon of weapons) {
+    if (typeof weapon.type === "string") expected.set(weapon.type, "weaponType");
+  }
+  for (const { id, kind, name, abbr } of vocabulary) {
+    const where = `vocabulary.${locale}/${id}`;
+    if (!expected.has(id) || kind !== expected.get(id)) {
+      errors.push(`${where}: unexpected id or wrong kind '${kind}'`);
+    }
+    expected.delete(id);
+    if (typeof name !== "string" || !name.trim()) {
+      errors.push(`${where}: name must be a non-empty string`);
+    }
+    if (kind === "primary" || kind === "secondary") {
+      if (abbr === undefined && locale !== "en") continue;
+      if (typeof abbr !== "string" || !abbr.trim()) {
+        errors.push(`${where}: abbr must be a non-empty string`);
+      }
+    } else if (abbr !== undefined) {
+      errors.push(`${where}: only attributes take an abbr`);
+    }
+  }
+  for (const [id, kind] of expected) {
+    errors.push(`vocabulary.${locale}: missing ${kind} '${id}'`);
+  }
+  return errors;
+}
+
 // `startingEquipment[].kind` → the catalog its `id` must resolve in.
 // Extend alongside new item catalogs.
 const STARTING_EQUIPMENT_CATALOG: Readonly<Record<string, string>> = {
@@ -116,19 +156,21 @@ const METADATA_PLACEMENT: Readonly<
   Record<string, Readonly<Record<string, MetadataSite>>>
 > = {
   abilities: {
+    shortName: "entry",
     tradition: "entry",
     availability: "entry",
     startingEquipment: "entry",
     summary: "rank",
     check: "effect",
   },
-  spells: { traditions: "entry", summary: "rank", check: "effect" },
+  spells: { shortName: "entry", traditions: "entry", summary: "rank", check: "effect" },
   boons: { check: "entry" },
   sins: { check: "entry" },
   rituals: { traditions: "entry" },
 };
 
 const METADATA_KEYS: ReadonlySet<string> = new Set([
+  "shortName",
   "tradition",
   "traditions",
   "availability",
@@ -163,7 +205,7 @@ function formatPath(path: readonly (string | number)[]): string {
 }
 
 /**
- * Validate the optional picker / card metadata keys (`tradition`,
+ * Validate the optional picker / card metadata keys (`shortName`, `tradition`,
  * `traditions`, `availability`, `startingEquipment`, `check`, `summary`)
  * for placement, shape and vocabulary. Every occurrence of those keys
  * anywhere inside an entry is checked against `METADATA_PLACEMENT`, so a
@@ -276,6 +318,11 @@ export function checkPickerMetadata(
         return checkStartingEquipment(value, where);
       case "check":
         return checkCheck(value, where);
+      case "shortName":
+        if (typeof value !== "string" || !value.trim()) {
+          errors.push(`${where}: shortName must be a non-empty string`);
+        }
+        return;
       case "summary":
         if (typeof value !== "string" || value.trim().length === 0) {
           errors.push(`${where}: summary must be a non-empty string`);
@@ -409,6 +456,7 @@ describe("reference-lint", () => {
         armor,
         qualities,
         statuses,
+        vocabulary,
       ] = await Promise.all([
         loadTopic("abilities", locale),
         loadTopic("spells", locale),
@@ -419,6 +467,7 @@ describe("reference-lint", () => {
         loadTopic("armor", locale),
         loadTopic("qualities", locale),
         loadTopic("statuses", locale),
+        loadTopic("vocabulary", locale),
       ]);
 
       const qualityIds = new Set(qualities.map((q) => q.id));
@@ -452,6 +501,7 @@ describe("reference-lint", () => {
         armor,
         qualities,
         statuses,
+        vocabulary,
       };
       for (const [name, list] of Object.entries(files)) {
         const seen = new Set<string>();
@@ -586,6 +636,7 @@ describe("reference-lint", () => {
       }
 
       errors.push(...checkPickerMetadata(files));
+      errors.push(...checkVocabulary(vocabulary, weapons, locale));
 
       assert.equal(
         errors.length,
@@ -595,6 +646,21 @@ describe("reference-lint", () => {
       );
     });
   }
+
+  // TODO(vocabulary-ru): author Russian abbreviations and trigger phrases.
+  it("reports untranslated Russian vocabulary", async (t) => {
+    const [en, ru] = await Promise.all([
+      loadTopic("vocabulary", "en"),
+      loadTopic("vocabulary", "ru"),
+    ]);
+    const english = new Map(en.map((entry) => [entry.id, entry]));
+    const gaps = ru.flatMap(({ id, kind, name, abbr }) => {
+      if (english.get(id)?.abbr && !abbr) return [`${id}.abbr`];
+      if (kind === "trigger" && name === english.get(id)?.name) return [`${id}.name`];
+      return [];
+    });
+    if (gaps.length) t.todo(`vocabulary.ru: ${gaps.join(", ")}`);
+  });
 
   it("picker metadata is fully authored (en)", async () => {
     const [abilities, spells, rituals] = await Promise.all([
@@ -660,6 +726,18 @@ describe("checkPickerMetadata", () => {
       armor: [{ id: "witchs_robe" }],
     });
     assert.deepEqual(errors, []);
+  });
+
+  it("allows short names only on trait entries, not ranks or other topics", () => {
+    const errors = checkPickerMetadata({
+      abilities: [ability({ shortName: "Order", tiers: { novice: { shortName: "N" } } })],
+      spells: [{ id: "s", shortName: " " }],
+      rituals: [{ id: "r", shortName: "R" }],
+    });
+    assert.equal(errors.length, 3);
+    assert.match(errors[0]!, /novice.shortName.*belongs on the entry/);
+    assert.match(errors[1]!, /shortName must be a non-empty string/);
+    assert.match(errors[2]!, /not used on rituals/);
   });
 
   it("rejects unknown and mismatched tradition keys", () => {

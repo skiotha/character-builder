@@ -16,7 +16,7 @@ recorded 2026-12-19 (see "Step-2½ decisions"); step 2½ done 2026-12-19.
 Step-3 decisions recorded 2026-12-19 (see "Step-3 decisions"); step 3 is
 split into 3a / 3b / 3c (S3-6) and is still open. Step-3c decisions
 recorded 2026-12-22 (see "Step-3c decisions"): 3c splits into 3c-i – 3c-iv
-and a units step 3d joins it. Blocks
+and a units step 3d joins it. 3c-i done 2026-12-22; 3d is next. Blocks
 [`phase6-chunkI-plan.md`](./phase6-chunkI-plan.md) step 3, which is now a
 pointer here.
 **Owner:** user (design authority + catalog authoring) + agent
@@ -723,12 +723,12 @@ is rewritten (see step 3c below). Gaps found on the way are filed as
 - **S3c-4. Display names.** Names inside lines come from the catalogs and
   the vocabulary (S3c-5); trait headings follow D22 (the `Prefix:` is cut:
   16 names, 8 "Exceptional Attribute: X" and 8 "Mystical Tradition: X",
-  each cut name equal to its attribute word). Other long names are cut
-  **if and when** a layout needs it, and ellipsis (D28) stays until it
-  looks bad: "Naval Warfare and Artillery" → "Naval Warfare". An authored
-  cut lives in an **optional localized `shortName`** on the entry, read by
-  compact cards only (decided 2026-12-22); the full `name` stays
-  everywhere else.
+  leaving the attribute or tradition name). Cut only those two id families,
+  not every colon. An **optional localized `shortName`** takes precedence
+  on compact cards only; the full `name` stays everywhere else. Agreed
+  English cuts: "Naval Warfare and Artillery" → "Naval Warfare" and
+  "Composite Weapon Mastery" → "Composite Mastery". Leave other long names
+  to ellipsis (D28) until a layout needs more.
 - **S3c-5. A vocabulary catalog, `reference/vocabulary.{en,ru}.json`.**
   Entries `{ id, kind, name, abbr? }` for the primary and secondary
   attributes, weapon types and trigger phrases (the word "terms" is
@@ -743,7 +743,8 @@ is rewritten (see step 3c below). Gaps found on the way are filed as
   `cunning` Cun, `discreet` Dis, `appealing` App, `quick` Qck, `resolute`
   Res, `vigilant` Vig, `strong` Str. Secondaries (confirmed 2026-12-22):
   `toughness` Tgh, `defense` Def, `armor` Arm, `painThreshold` PTh,
-  `corruptionThreshold` CTh, `corruptionMax` CMx. They live in the
+  `corruptionThreshold` CTh, `corruptionMax` CMx. Add `bonusArmor` BAr
+  alongside the field in 3d. They live in the
   vocabulary catalog, and the authoring guide names the catalog.
 - **S3c-7. Flags.** A flag line uses the effect's own `description` as its
   label for now. A `reference/flags.{en,ru}.json` registry tied to
@@ -770,12 +771,13 @@ is rewritten (see step 3c below). Gaps found on the way are filed as
   and the composite adept's die growth goes prose-only for now — the
   quality reaction should become a real reaction that traits rewrite by id
   (NB-77), later.
-- **S3c-9. Phrase table.** Drafted below; 3c-iii finalizes it, and it
-  moves into the vocabulary catalog.
+- **S3c-9. Phrase table.** Trigger labels and standalone weapon types
+  agreed and cataloged in 3c-i; 3c-iii composes them with `isFree` and
+  the remaining predicate wording. Revisit NB-79 before mixed predicates.
 - **S3c-10. 3c is split** into 3c-i – 3c-iv, plus the units step 3d (see
   the steps). Each is its own commit with its own confirmation stop.
 
-### Phrase table (English draft; Russian is `TODO(vocabulary-ru)`)
+### Phrase table (English agreed; Russian is `TODO(vocabulary-ru)`)
 
 An action line reads `Name (<phrases joined by "; ">): description`, as D16
 draws it (`Feint (free; precise or short weapons): Perform a Feint
@@ -788,13 +790,13 @@ trigger phrase.
 | `onAttacked` | when attacked | 14 |
 | `onHit` | after your attack hits | 18 |
 | `onMiss` | after your attack misses | 4 |
-| `onDodged` | after you dodge | 4: an enemy misses you, or your Defense check succeeds |
+| `onDodged` | after avoiding an attack | 4: an enemy misses you, or your Defense check succeeds |
 | `onAllyAttacked` | when an ally is attacked | 6 |
 | `onAdvantage` | with advantage | 2 |
 | `onContact` | when an enemy closes to melee | 1 |
 | `onEnemyMovement` | when an enemy moves | 1 |
 | `onDamaged` | after you take damage | 2 |
-| `onResisted` | when you resist a mental attack | 1: a failed mental attack against you |
+| `onResisted` | when a mental attack against you fails | 1: a failed mental attack against you |
 | `onSpellCast` | when a spell is cast | 5 |
 | `onNewDay` | each new day | 1 |
 | `onProne` | when knocked prone | 1 |
@@ -806,16 +808,13 @@ Predicate wording for `appliesTo` on an action or a line:
 | Predicate | Wording |
 | --- | --- |
 | `any` | no text |
-| `type` | the type names below joined by "or", then "weapons" (`heavy or polearm weapons`) |
+| `type` | standalone type phrases joined by "or" (`heavy weapons or polearms`, `bows or firearms`) |
 | `quality` | the quality names joined by "or", then "weapons" (`precise or short weapons`) |
 | `id` | the weapon names from the weapon catalog, joined by "or" |
-| two entries (only `double-strike` today) | both phrases joined by "and" |
+| two entries | AND across entries. Novice Off-Hand Strike needs "short **or** light weapons"; the data cannot express this yet (NB-79). Do not reinterpret AND as OR. |
 
-Weapon-type names (`type` values; the vault's synonyms are in brackets):
-`heavy` heavy, `polearm` polearm, `main` one-handed (vault: one-handed),
-`shield` shield, `light` light (the vault says short, which collides with
-the `short` quality; the user chose `light` on 2026-12-22), `natural` natural, `exotic` exotic, `firearm`
-firearm, `bows` bow, `thrown` thrown.
+Weapon-type names are in `reference/vocabulary.en.json`. `light` is
+"light weapons" to avoid conflating the type with the `short` quality.
 
 **Step-3c drifts acknowledged and patched:**
 
@@ -1276,8 +1275,8 @@ revisited during planning of their owning steps, not deferred to close-out.
     leading-italic check-attribute parser — the Attributes line derives
     from `check` and `setBase` data (D15). Run in this order, each its own
     commit and confirmation stop, each ending on green `npm run typecheck`
-    and `npm test`. These are pure modules plus one reference file, so no
-    browser check until step 4 renders them.
+    and `npm test`. Verify the client API and helpers in-browser; visual
+    card checks wait until step 4 renders them.
     - **3c-i — Vocabulary and names.** `reference/vocabulary.{en,ru}.json`
       (S3c-5, S3c-6) with its loader, route and `api.getVocabulary()`;
       lint (drift allow-list for `abbr`, a todo listing missing Russian
@@ -1289,6 +1288,21 @@ revisited during planning of their owning steps, not deferred to close-out.
       drift allow-list); `docs/reference-authoring.md` names the vocabulary
       catalog. Tests:
       `test/client-trait-format.test.mts` starts here.
+
+      > ✅ **Completed 2026-12-22.** Divergences from the text above:
+      > - The English trigger wording landed here rather than in 3c-iii.
+      >   `manual` supplies the SA mark's label, not an inline condition.
+      >   Weapon types are standalone phrases. Both agreed English
+      >   `shortName` overrides landed without waiting for layout.
+      > - `createTraitNames({ vocabulary, qualities, weapons, armor })`
+      >   returns attribute rows (`attribute`, `secondary`) and strings
+      >   (`weaponType`, `quality`, `weapon`, `armor`, `trigger`); unknown
+      >   references throw `RangeError`. `compactTraitName(entry)` is
+      >   separate. Step 4 supplies the catalogs, including `getQualities()`.
+      > - The server fills missing Russian abbreviations by id. Russian
+      >   abbreviations and trigger translations remain author-owned
+      >   (see the sweep list); mixed predicate alternatives are NB-79.
+
     - **3c-ii — Effect and rank lines.** `summarizeEffect(effect, names)`
       for the target kinds and modifier types, under S3c-2 (derive only
       what the data determines; otherwise the marker), S3c-3 (fallback
@@ -1302,9 +1316,9 @@ revisited during planning of their owning steps, not deferred to close-out.
       with their units once step 3d has landed (`+dN` for `baseDamage` and
       `secondary.armor` growth, `+N` for the flat `bonusDamage`).
     - **3c-iii — Action lines.** `summarizeAction(action, names)` as D16
-      draws it (`Name (conditions): description`, SA / reaction mark), the
-      phrase table finalized and moved into the vocabulary catalog
-      (S3c-9), `isFree`, and weapon-type / quality / id predicate wording.
+      draws it (`Name (conditions): description`, SA / reaction mark),
+      composing the catalog phrases (S3c-9), `isFree`, and weapon-type /
+      quality / id predicate wording. Revisit NB-79 before mixed predicates.
     - **3c-iv — Meta lines and assembly.** The Attributes line (`check` ∪
       `setBase` swap targets, abbreviated; implied Resolute on spells), the
       Traditions line, the preview's Equipment line from
@@ -1333,7 +1347,7 @@ revisited during planning of their owning steps, not deferred to close-out.
        under NB-77. `bonusArmor` needs the usual secondary touchpoints
        (type, formula with base 0, `KNOWN_SECONDARY_STATS`, schema, client
        validation and `rpg.mjs`, fixtures, ES §secondaries, authoring and
-       contract docs).
+       contract docs) plus both vocabulary files (`Bonus Armor`, `BAr`).
     2. Retarget the 17 remaining growth effects from `bonusDamage` to
        `baseDamage` in both locales (NB-72); `deep_wounds` and `blunt`
        stay; `fortified` moves to `bonusArmor`.
@@ -1537,9 +1551,9 @@ empty list is fine — state it explicitly.
   swept with step 0 (the completeness test is now a regular gate).
 - ~~`TODO(catalog-dialog-selection)` × 3 in
   `public/components/catalog-dialog.mjs`~~ — swept with step 2b.
-- Expected from step 3c-i: `TODO(vocabulary-ru)` where the Russian
-  abbreviations and phrases are still English (S3c-5); swept when the user
-  authors the Russian forms.
+- `TODO(vocabulary-ru)` in `test/rules/reference-lint.test.mts` reports
+  missing Russian abbreviations and untranslated trigger names (S3c-5);
+  sweep when the user authors them in `reference/vocabulary.ru.json`.
 - Expected candidates that will **not** belong here: `TODO(trait-recall)`
   at the dialog's spare column (cites the roadmap item, not this plan);
   `TODO(starting-equipment)` at the card line if it cites the acquisition
@@ -1562,7 +1576,7 @@ empty list is fine — state it explicitly.
   - [x] Step 3a — Server ceiling + ledger docs _(2026-12-19)_
   - [x] Step 3b — `xp.mjs` _(2026-12-19)_
   - [ ] Step 3c — Compact trait formatter
-    - [ ] Step 3c-i — Vocabulary and names
+    - [x] Step 3c-i — Vocabulary and names _(2026-12-22)_
     - [ ] Step 3c-ii — Effect and rank lines
     - [ ] Step 3c-iii — Action lines
     - [ ] Step 3c-iv — Meta lines and assembly

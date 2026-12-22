@@ -14,7 +14,7 @@ import { REFERENCE_DIR } from "#config";
  * localized-fields allowlist below.
  *
  * The allowlist is uniform across topics: `name`, `description`, `tags`,
- * plus the picker-card prose `summary` (per trait rank). Whenever a key in
+ * plus `summary`, `shortName` and `abbr` for cards. Whenever a key in
  * the allowlist is encountered during traversal, its
  * value is skipped — comparison neither requires presence on either side
  * nor any structural similarity. This is intentional: those fields are
@@ -37,6 +37,7 @@ const TOPICS = [
   "armor",
   "qualities",
   "statuses",
+  "vocabulary",
 ] as const;
 
 const LOCALIZED_FIELDS: ReadonlySet<string> = new Set([
@@ -44,6 +45,8 @@ const LOCALIZED_FIELDS: ReadonlySet<string> = new Set([
   "description",
   "tags",
   "summary",
+  "shortName",
+  "abbr",
 ]);
 
 interface Entry {

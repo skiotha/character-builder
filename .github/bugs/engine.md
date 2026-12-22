@@ -68,6 +68,13 @@
 
 ## DEFERRED — Track for later, not currently scoped
 
+### NB-79. Off-Hand Strike needs OR across weapon predicate kinds
+- **Where:** `reference/abilities.{en,ru}.json`, `double-strike.novice.specialAttacks` (`double-strike-off-hand-strike`); `WeaponPredicate` and `Action.appliesTo` in `src/rpg-types.mts`, `matchesPredicates` in `src/rules/applicator.mts`. See ES §per-slot-fanout and ES §actions-declarative.
+- **Decision (2026-12-22):** the novice attack accepts a weapon with the `short` quality **or** a weapon of type `light`. Both descriptions say OR. Two predicate entries mean AND; `values[]` can express alternatives only within one kind. The action passes through to consumers verbatim; the builder does not execute it.
+- **Evidence:** applying the matcher to the action's predicates and the real weapons accepts Stiletto (both) but rejects Battle Fan, Battle Heels, War Claws and Natural Weapon (short only). All current light weapons are also short. A formatter following the data would contradict the prose.
+- **Resolution:** support alternatives across kinds without changing existing AND lists; update both locales, validation, consumers and predicate wording together. Cover short-only, light-only, both and neither. Do not special-case the action in the formatter. The separate Defense effect is covered by NB-34.
+- **Status:** ⏸️ Deferred — revisit before formatting mixed action predicates. Filed 2026-12-22.
+
 ### NB-77. Quality-level `reactions` are authored but never loaded, linted or documented
 - **Where:** `reference/qualities.{en,ru}.json` (`composite`, `entangling`, `long`), `src/rules/registry.mts` (`reactions` are read from trait tiers only), `src/rules/derived.mts` (`collectActions` walks `character.traits[]` only), `docs/decisions/014-per-slot-combat-special-attacks.md` ("Talents and equipment do not contribute actions today"), `test/rules/reference-lint.test.mts` (the action lint walks trait tiers).
 - **Impact:** Three qualities carry a `reactions` block with no `id`: Composite Weapon Attack (`onMiss`, damage 6), Entangling Weapon Attack (`onHit`, 0) and Reach Weapon Attack (`onContact`, 8). Observed 2026-12-22 through `recalculate`: a flail (`composite`) carried by a character with no traits yields `reactions: []`, so none of the three reaches `character.reactions`; a sibling would have to read them from the qualities catalog itself. The blocks are outside the action lint (no id, trigger, damage or attack attribute is checked), and neither `reference-authoring.md` nor the ES mentions them. Until they are real reactions, NB-73 has no engine object to fix.

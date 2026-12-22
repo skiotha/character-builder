@@ -1216,6 +1216,7 @@
   {
     "id": "naval-warfare-and-artillery",
     "name": "Naval Warfare and Artillery",
+    "shortName": "Naval Warfare",
     "category": "ability",
     "description": "Operation and organization of cannons, siege engines, and alchemical military equipment.",
     "tags": ["artillery", "support", "crafting", "grenades", "ranged"],
@@ -2681,6 +2682,7 @@
   {
     "id": "composite-weapon-mastery",
     "name": "Composite Weapon Mastery",
+    "shortName": "Composite Mastery",
     "category": "ability",
     "description": "The art of wielding flails, chain swords, and other composite weapons.",
     "startingEquipment": [{ "kind": "weapon", "id": "flail" }],

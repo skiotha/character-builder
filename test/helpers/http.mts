@@ -22,7 +22,7 @@ interface TestServer {
 async function startTestServer(tempDir: TempDir): Promise<TestServer> {
   // Seed reference catalog so /api/v1/traits and friends don't 500.
   // abilities + spells are merged into /traits; boons + sins into /talents;
-  // rituals/weapons/armor/qualities are single-source.
+  // The remaining topics are single-source.
   // qualities: the engine throws on unknown weapon/armor qualities
   // (ADR-016), so we seed the full id set used by the default fixture
   // weapons (most importantly the `own` quality the own slot requires).
@@ -170,6 +170,7 @@ async function startTestServer(tempDir: TempDir): Promise<TestServer> {
       ],
     ],
     ["qualities", qualitySeed],
+    ["vocabulary", [{ id: "quick", kind: "primary", name: "Quick", abbr: "Qck" }]],
     [
       "statuses",
       [

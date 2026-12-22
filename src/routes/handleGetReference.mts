@@ -73,6 +73,10 @@ const handleGetStatuses = createReferenceHandler({
   kind: "single",
   topic: "statuses",
 });
+const handleGetVocabulary = createReferenceHandler({
+  kind: "single",
+  topic: "vocabulary",
+});
 
 export {
   handleGetTraits,
@@ -82,4 +86,5 @@ export {
   handleGetArmor,
   handleGetQualities,
   handleGetStatuses,
+  handleGetVocabulary,
 };

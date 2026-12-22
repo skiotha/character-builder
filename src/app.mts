@@ -17,6 +17,7 @@ import {
   handleGetArmor,
   handleGetQualities,
   handleGetStatuses,
+  handleGetVocabulary,
   handleGetCharacters,
   handleUpdateCharacter,
   handleCreateCharacter,
@@ -347,7 +348,7 @@ async function handleApi(
       return await handleGetCharacters(req, res, url);
     }
 
-    // GET /api/v1/traits | /talents | /rituals | /weapons | /armor | /qualities | /statuses
+    // GET /api/v1/<reference topic>
     if (req.method === "GET" && pathParts[0] && !pathParts[1]) {
       switch (pathParts[0]) {
         case "traits":
@@ -364,6 +365,8 @@ async function handleApi(
           return await handleGetQualities(req, res);
         case "statuses":
           return await handleGetStatuses(req, res);
+        case "vocabulary":
+          return await handleGetVocabulary(req, res);
       }
     }
 
