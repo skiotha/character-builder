@@ -1,0 +1,676 @@
+# Plan — Catalog picker: traits picker and sheet cards (parent step 4)
+
+**Status:** active (2026-12-22). Split out of step 4 of
+[`catalog-picker-dialog-plan.md`](./catalog-picker-dialog-plan.md) at the
+step-4 readiness review; decisions S4-1 – S4-14 below, amended by a
+second review the same day. Sub-step 4a-i is next.
+**Owner:** user (design authority, reviews every sub-step in the browser,
+commits) + agent (implementation, browser checks)
+**Session note:** sessions start cold. This file is the hand-off for
+step 4: it restates what the work inherits from the parent plan, so a
+sub-step can start here without reading the parent end to end. The
+parent stays the record of the decisions cited by id (decision 13,
+S2-5, S3c-2, …); open it only to read a cited decision in full. Keep this
+file current as sub-steps land (✅ divergence blockquotes under each
+sub-step, no test counts).
+**Trigger:** The step-4 readiness review (2026-12-22) found nothing
+blocking: the S2½-1 data gate holds (`data/` is empty), the step-3
+modules exist and the suite is green. But step 4 carries four separable
+pieces of work (a write-path gate, the picker caller, the sheet card,
+live freshness), and the parent plan is long. The user asked for the
+sub-steps to live in their own plan so that each sub-task starts from
+one short file. The parent's step 4 is now a pointer here.
+
+## Where things live
+
+- **Dialog:** `public/components/catalog-dialog.mjs` —
+  `openCatalogDialog(options) → Promise<Selection[] | null>`; the JSDoc on
+  it is the contract. Options: `title`, `header` (node or
+  `(selection, verdict) => Element`), `entries` (array or promise),
+  `reload`, `exclude`, `search: { fields, placeholder }`, `filters`,
+  `renderCard(entry, select, selection)`, `renderPreview(selection)`,
+  `previewHint`, `commitLabel`, `canCommit(selection) → true | string`,
+  `renderSelectionStatus(selection, verdict)`, `signal`, `returnFocus`
+  (element or function). Internally `updateCommit()` re-runs the header,
+  the verdict and the status from the caller's functions — the 4d hook
+  exposes it.
+- **Entry renderers:** `public/components/catalog-entry.mjs` —
+  `renderTraitEntry(view, { selectedTier, onSelect })` (`TraitEntryView`:
+  `id`, `kind`, `name`, `description`, `meta`, `ranks[]` of `{ tier,
+  label, cost, unavailable?, effects, actions }`) and
+  `renderTraitPreview(view, selectedTier)` (the inert compact card,
+  `article.compact-card`).
+- **Formatter:** `public/utils/trait-format.mjs` —
+  `createTraitNames({ vocabulary, qualities, weapons, armor, traits })`
+  (give it the **full** traits catalog, before exclusion: spells need
+  their tradition abilities' names), `compactTraitName`,
+  `summarizeAction`, `traitCardLines(entry, tier, names, { preview,
+  traditions })` → `{ kind, name, meta, entryMeta, ranks[] }`, each rank
+  `{ tier, label, learned, summary, parts, usedDescription }`.
+- **XP:** `public/utils/xp.mjs` — `TRAIT_TIERS`, `traitCumulativeCost`,
+  `traitDelta(fromTier | null, toTier | null)`, `canAfford(unspent,
+  delta)`, `clampRefund`, `applyDelta(experience, delta)` (PATCH-ready,
+  ceiling applied). `ES §xp-ledger` is the rule.
+- **Catalog loading:** `public/utils/catalog-cache.mjs`
+  `createCatalogCache(fetcher, label)`; `public/api.mjs` `getTraits`,
+  `getVocabulary`, `getWeapons`, `getArmor`, all pinned to
+  `CATALOG_LOCALE`. There is no `getQualities()` yet (4a-ii). Existing
+  caches: weapons in `components/equipment-list.mjs`, armor in
+  `components/armor-slot.mjs`.
+- **Sheet host:** `public/components/trait-list.mjs`
+  (`<nagara-trait-list>`, an ADR-017 element; rewritten here), registered
+  in `renderers/component-registry.mjs`; schema field `traits`
+  (`ui.component: "trait-list"`, `ui.section: "traits"`) in
+  `src/models/character.mts`. Legacy sheet rules: `section#traits` in
+  `public/common/styles.css`.
+- **Writes and state:** `api.patchCharacter(id, updates, { signal })`
+  resolves the parsed body on any status (ADR-017 §patch-helper). Today's
+  writers adopt `result.character` through `setCurrentCharacter`:
+  `behaviors/editable.mjs` and `components/{equipment-list, weapon-slots,
+  armor-slot, portrait}.mjs`. `public/state.mjs` notifies by structural
+  diff (ADR-017 §structural-diff); `public/sse/characterStream.mjs`
+  adopts every `character-updated` event the same way.
+- **Styles:** `public/common/picker.css` — `@layer picker`, every rule
+  under `@scope (dialog.catalog-dialog)`, tokens on `:root`.
+- **Gallery:** `/__dev/catalog-picker/` under `npm run start:dev`
+  (`dev/catalog-picker/`; fixture-driven; one frame directly at
+  `frame.html?catalog=traits&scenario=<name>`). The counter and footer
+  status renderers live only there today (`frame.mjs`).
+  `test/dev-catalog-picker-fixtures.test.mts` checks the fixture text
+  against the catalogs.
+- **Design:** Figma `Nagara` (**ui-figma-source** rule): the `picker`
+  frame `1389:14`; `Organisms/Compact card` `1579:1762` (Kind × Context
+  = Sheet / Preview × State = Default / Confirm remove),
+  `Organisms/Compact rank` `1578:1559`, `Organisms/Vacant card`
+  `1579:1978`, examples `1581:1750`. Reasoning: design D16 (rank block),
+  D17 (tooltip), D18 (footer), D22 (compact card, two contexts), D24
+  (counter), D28 (fixed head), D34 (outside-traditions badge) in
+  [`done/catalog-picker-design-plan.md`](./done/catalog-picker-design-plan.md).
+  Rules: DS §focus, §controls, §motion, §responsive, §assets.
+- **Scoped rules for `public/` work:** **javascript**, **hypertext**,
+  **styling**, **ui-browser-verify**, **ui-navigation-playbook**,
+  **ui-figma-source**.
+
+## Inherited (fixed here; changing one is a parent-plan decision)
+
+- **Stored shape** `{ id, tier, source }` only; display strings come from
+  the catalog; catalog fetches pin `CATALOG_LOCALE` (decision 14).
+- **No duplicates:** learned ids go into `exclude` (decision 13).
+- **XP** (decision 2, S2½-2, S2½-3, `ES §xp-ledger`): the client prices;
+  one PATCH carries `traits` and `experience.unspent`. The server rejects
+  `unspent < 0` and `unspent > total` with 422. A refund is the dropped
+  tiers' cost (adept → novice 20, master → adept 30, master → novice 50;
+  removal 10 / 30 / 60), capped at `total − unspent` — `applyDelta`
+  applies the cap. View mode allows every tier, master included (the
+  adept ceiling, decision 15, is creation-only).
+- **Dialog behaviour:** cards select, the primary button commits, the
+  dialog never PATCHes and closes before the caller saves (S2-1, S3-1).
+  At save the caller re-checks against current state and reports
+  instead of saving when the pick went stale (S2-5). Every dismissal
+  resolves `null`; `hashchange` and `signal` close it; one dialog at a
+  time; focus returns to the opener or `returnFocus` (S2-2, S2-3, S2-6,
+  S2-7).
+- **Freshness** (S3-1, S3-2): while the dialog is open, the counter and
+  projection, the footer status and the commit verdict follow current
+  state. A selection learned elsewhere is blocked with a reason, not
+  cleared. The subscription is the caller's and ends when the dialog
+  settles. Reuse D24's cross-fade, D18's Blocked footer and a live-region
+  "XP balance changed to N"; no new visual component. S3-1 also kept the
+  card list, `exclude` and each rank's availability mark frozen (option
+  B); S4-12 replaces that part with a live refresh if 4b's measurement
+  allows it.
+- **Compact lines** (S3c-1 – S3c-3): a rank row shows that rank's own
+  grants; a line is derived only when the data determines it, otherwise
+  the `*` marker ("conditional" / "see description") with the effect's
+  own description in the tooltip; prose falls back to the authored
+  `summary`, then the rank `description`; `[placeholder]` counts as
+  absent. Implied Resolute and the D34 badge are already inside
+  `traitCardLines`.
+- **Full entry rank text:** every catalog effect's `description` in
+  catalog order, the `check` attribute word marked (exact match on the
+  localized attribute name until Term markers land), then special attacks,
+  then reactions (`name`, `conditions` from `summarizeAction`,
+  `description`). This is the rule the gallery fixture test enforces.
+- **Filters:** Source chips only, Ability / Spell, unchecked at open
+  (S2b-4, DS §controls). No tradition chips (design D31; tradition tags
+  are searched).
+
+## Step-4 decisions (2026-12-22, with the user)
+
+- **S4-1. Own plan, five sub-steps:** 4a-i → 4a-ii → 4b → 4c → 4d, in
+  that order, each its own commit and confirmation stop, each ending on
+  green `npm run typecheck` and `npm test` and, except the server-only
+  4a-i, a browser check. 4a was split at the second review (2026-12-22):
+  its server half is proven by tests alone, its client half needs the
+  browser. The parent's step 4 closes when this plan does.
+- **S4-2. Resolved output (review follow-up 7): use what the sheet shows
+  today.** In the browser: slot damage, attack attribute and qualities
+  on the weapon slots, armor qualities, primary and secondary values, and
+  the outside-traditions badge. Through the PATCH response and current
+  state: `flags`, `specialAttacks`, `reactions` and `traditions`. No new
+  display surface; the sheet redesign is a future task. The G.2-deferred
+  verification closes ⏳ Partial, and 4d widens the roadmap item
+  "Traditions display surface" to the other derived collections (flags,
+  special attacks, reactions) as the home of the remainder. Fixtures:
+  see "Fixtures" below.
+- **S4-3. The compact card is a stand-alone component.** It sat inside
+  the dialog scope only because it was born in the design explorations.
+  Its rules move out of `@scope (dialog.catalog-dialog)` into the card's
+  own scope, shared by the dialog preview and the sheet. On the sheet it
+  meets the old global rules that the dialog's `reset` sublayer shields
+  the dialog from (step 2a's list: the fixed `header`, the 12rem × 5rem
+  `button`, `input { all: unset }`, the `p:first-of-type::first-letter`
+  drop cap), so the card shields itself. The sheet context is built to
+  design D22 in full; the Traits panel around it stays interim
+  (horizontal scroll, unspent XP in the heading) until the sheet
+  redesign.
+- **S4-4. Confirmations.** Raising: none with a mouse or keyboard (the
+  disc tooltip names action and cost); on touch, the inline confirmation
+  (S4-11). A raise can always be undone at full price, because it widens
+  `total − unspent` by exactly what it cost. Lowering: instant when the
+  refund is full; the inline confirmation (D22's pattern) when the refund
+  is capped, naming the capped amount, because raising back would then
+  cost more than it returned. Removing: always the inline confirmation, naming the refund
+  ("Remove Acrobatics? You get 30 XP back."; the capped amount when
+  capped).
+- **S4-5. Write path; both halves come before any picker write.**
+  - **Server (4a-i).** NB-61 is confirmed: 100 of 100 overlapping PATCH
+    pairs on different fields lost one of the two, with no artificial
+    delay, and a trait bought during a portrait upload was rolled back
+    when the upload finished. The read, the validation and the apply
+    move inside the per-character lock. Replaying already-validated
+    updates on a fresh copy is not enough: two changes that are each
+    valid alone can combine into a state that breaks a merged rule (a
+    DM's lower `total` with an owner's refund; two attribute edits
+    against the exact-80 budget).
+  - **Client (4a-ii).** NB-65 is confirmed or denied in the browser
+    first. If confirmed, every sheet writer uses one per-character write
+    queue with these rules:
+    - A write is a function of the newest adopted character, run when the
+      write is sent, not when the user clicked. It returns the updates,
+      "nothing to do" (nothing is sent; the server rejects an empty
+      batch) or "stale" with a reason. The S2-5 re-check lives there.
+    - It names its target by id, never by array index: an earlier queued
+      write can shift the indices.
+    - The queue keeps the last adopted character per id itself, because
+      leaving the sheet clears `currentCharacter`. A write whose host is
+      gone is still sent; only its rendering is skipped, so an edit
+      followed by a quick exit is not lost.
+    - The response is adopted before the next write builds, and a failed
+      write does not stall the queue.
+    - A write in flight is never aborted. A newer write may replace one
+      that is still waiting (portrait crop, a field edited again).
+    - No answer (a network error or a timeout) means the outcome is
+      unknown: refetch the character before the next write builds. If
+      the refetch fails too, the waiting writes fail visibly instead of
+      building from a stale copy.
+- **S4-6. Refresh-hook shape** (S3-1 left it to the first caller): an
+  `openCatalogDialog` option along the lines of `live: (refresh) =>
+  unsubscribe`. The dialog calls it at open with a function that
+  re-evaluates the header, status, verdict and commit button and
+  announces a caller-supplied message, and calls the returned
+  unsubscribe when it settles. The promise return is unchanged and the
+  subscription stays the caller's. The name and the announcement argument
+  are settled in 4d.
+- **S4-7. A failed save** (422, network or a stale pick) shows as an interim
+  `role="alert"` line in the Traits panel with the server's reason: the
+  422 body's `errors[].error` (its top-level `error` only says "Some
+  updates failed"), or `error` on the other statuses. The character is
+  unchanged; the line clears on the panel's next successful write. No
+  design round: the dialog has already closed, and the
+  app-wide pattern is the roadmap's "Client error handling" item.
+- **S4-8. Search** covers `name`, `description`, `tags` and each rank's
+  derived line (the `traitCardLines` summaries, via an S2b-3 accessor),
+  so a query such as "Defense" finds the grants. Source chips only.
+- **S4-9. Folded in:** NB-61 (confirmed, 4a-i), NB-65 (the client gate,
+  4a-ii), NB-66 (re-measure with the real list, 4b), NB-64 (confirm /
+  deny and fix, 4d — the live balance rides on SSE), NB-82 (S4-13, 4d),
+  and NB-67 if 4b's numbers allow it (S4-12, 4d). **Not folded:** NB-60 /
+  NB-62 / NB-63 (the lost-update policy stays accepted risk under
+  ADR-003), NB-56 and NB-68 (creation; the parent's step 6).
+- **S4-10. Opportunistic improvements are welcome** (the user,
+  2026-12-22): when a sub-step touches code that can be improved cheaply,
+  improve it even if that widens the sub-step a little, and record each
+  in the sub-step's ✅ blockquote. Anything bigger than the sub-step it
+  rides on is filed as an NB entry or raised with the user first.
+  Candidates seen at readiness:
+  - one shared module for the catalog caches (weapons and armor are
+    cached inside their components today; traits, vocabulary and
+    qualities join them);
+  - the legacy `section#traits` / `li.trait` rules in
+    `public/common/styles.css`;
+  - the commented-out heartbeat in `characterStream.mjs` (with NB-64);
+  - the commented-out XP and prerequisite validators in
+    `public/validation/engine.mjs`, which `ES §xp-ledger` supersedes.
+
+Added at the second review (2026-12-22, with the user), which checked the
+plan against the code, the engine and a throwaway server:
+
+- **S4-11. Touch on the sheet card.** The approved touch rule says a tap
+  on a hint trigger only opens the hint (design step 3, "Touch hints"),
+  while design D22 makes the discs controls whose price is in their
+  tooltip. A phone player would spend XP without ever seeing the price.
+  So the disc is an action, not a tap-to-open hint:
+  - **Raising by touch** asks first, in D22's inline-confirmation layout:
+    "Raise to Master? 30 XP." · Raise / Keep. Mouse and keyboard raise
+    at once, since hover and focus already showed the price.
+  - **The rank text opens the full line** (it is clamped to two lines)
+    on tap. This also gives read-only sheets, whose discs are inert, a
+    way to read it.
+  - This amends D22 for touch only. No design round: it reuses the
+    Confirm-remove state.
+- **S4-12. Live cards if they are cheap.** When the DM grants XP while the
+  picker is open, option B raises the counter but leaves the "N short"
+  ranks locked until the picker is reopened, and that is probably the
+  most common live case. NB-66's synthetic numbers suggest a full
+  re-render costs 40–65 ms with containment. So 4b also measures a full
+  re-render of the real list; at about 100 ms or less, 4d's refresh covers
+  the cards too (NB-67, option C). Otherwise 4d stops at option B and
+  NB-67 stays deferred.
+- **S4-13. Everyone who may read a sheet gets its live stream.** A player
+  with a token gets a 403 on someone else's stream, though a visitor with
+  no token gets 200 and `GET` serves both the public data (NB-82). The
+  403 dates from NB-26, but that fix's protection is the per-subscriber
+  sanitization, which stays; the 403 is bypassed by leaving out the
+  parameter. A `playerId` that isn't the owner's subscribes as public.
+- **S4-14. One pure module builds the learned-entry updates.** Learn,
+  raise, lower and remove for traits live in one DOM-free module over
+  `xp.mjs`, tested directly. It holds the pricing, the refund cap and the
+  stale checks, returns what S4-5's queue expects, and is used by 4b's
+  save, 4c's card and later the talents picker (parent step 5).
+
+## Drifts acknowledged (the parent's step-4 text vs. now)
+
+| Parent step 4 said | What is true now | Where it lands |
+| --- | --- | --- |
+| `polearm` novice: "+2 bonus damage on a carried long-quality weapon" | Step 3d made it die growth: `combat.baseDamage` `addFlat 2` on `long` weapons (+d2) | Fixture F1 |
+| "Reach Strike appears" at adept | It is a reaction (`polearm-reach-strike`, `onContact`); nothing on the sheet shows resolved reactions | S4-2, F2 |
+| Filter groups `source` and tradition (open item B) | Tradition chips dropped (design D31; DS §controls) | S4-8 |
+| Card = … "derived enhanced-attribute line", rank blocks "with check attribute" | The entry carries `entryMeta` (Equipment, Attributes, Traditions); +N attribute grants are rank lines | 4b adapter |
+| "Search over name + tags + derived summary text" | The gallery searches name, description and tags | S4-8 |
+| "Spell check attribute — implied Resolute" (to do) | Done inside `traitCardLines` (step 3c-iv) | — |
+| "The entry density … is chosen in the design rounds" | Chosen (design D29) | — |
+| Sheet host `deps = ["traits", "experience"]` | The card's badge also reads `traditions` | 4c |
+| Primary button caption (unstated) | Design D18 says **Learn**; the gallery uses "Choose" for traits | 4b: check the approved `picker` frame, align the gallery |
+| Talent and ritual callers reuse the counter (implied) | The counter and status renderers are gallery code | 4b moves them into `public/` |
+
+## Fixtures (resolved-output checks)
+
+Engine output checked 2026-12-22 against the real English catalog: all
+nine match (the badge half of F8 is still a browser check). Learn each
+from the picker on a disposable development character; equip first where
+a column names an item.
+
+| # | Learn | With | Expect | Visible in |
+| --- | --- | --- | --- | --- |
+| F1 | `polearm` novice (10 XP) | `staff` or `halberd` carried (long, d8) | slot `baseDamage` +2 | weapon slot, Base damage |
+| F2 | `polearm` adept (+20) | same | `reactions` gains `polearm-reach-strike` | PATCH response |
+| F3 | `knife-mastery` novice | `stiletto` carried (short), and Quick **above** Accurate: a tie keeps `accurate` (ES §setbase) | slot `attackAttribute` → `quick` | weapon slot |
+| F4 | `composite-weapon-mastery` novice | `composite_staff` carried | slot qualities gain `entangling` | weapon slot, qualities |
+| F5 | `exceptional-attribute-quick` novice | — | effective Quick +1; Defense follows | attributes |
+| F6 | `acrobatics` novice | — | `flags` gains `evasion` | PATCH response |
+| F7 | `street-fighting` novice | — | `specialAttacks` gains Cheap Shot | PATCH response |
+| F8 | `mystical-tradition-order` | then open the picker | `traditions` = `["order"]`; spells outside the Order show the D34 badge | PATCH response; picker and sheet cards |
+| F9 | `demiurge-hands` novice | `plug_test_fortified` in the plug slot | `qualitiesEffective` gains `flexible` | armor slot, Qualities |
+
+## Sub-steps
+
+- **4a-i — Server write path.** Decisions S4-5, S4-9. Tests only; no
+  browser check.
+  1. **NB-61, the PATCH handler:** read, validate and apply inside the
+     per-character lock, on the fresh character. The lock stays in storage
+     (ADR-013); the domain layer gains a mutation that runs a callback on
+     the locked, freshly read character and writes nothing when the
+     callback reports errors. Names are settled in the code. The role
+     check may stay outside: `playerId` never changes.
+  2. **NB-61, the portrait upload:** `handleUploadPortrait` passes the
+     character its middleware read before the upload started, so the
+     window is the whole upload. Write only `{ portrait: { path, status }
+     }`.
+  3. **`lastModified` always increases:** `updateCharacter` in
+     `src/models/storage.mts` stamps the later of "now" and "the stored
+     stamp + 1 ms". The client orders characters by it (4a-ii), so a
+     server clock that steps back would otherwise freeze every open sheet
+     until it caught up.
+  4. **Duplicate ids:** `checkTraits` rejects an array that holds the same
+     id twice. The server accepts that today and the engine applies both
+     entries (two novice `exceptional-attribute-quick` give Quick +2).
+     Same check in `checkTalents`, which decision 13 also covers.
+  5. **Docs, same commit:** the "Domain Layer" bullet in `AGENTS.md`,
+     `docs/architecture.md` §3.6 – §3.7 and ADR-013 (layer table, change
+     3, non-goals) describe the old lock scope. Tick the roadmap's
+     "Tighten `handleUploadPortrait`" item.
+
+  **Done when:** these tests fail before the fix and pass after it:
+  - Two overlapping PATCHes on different fields both persist: once with
+    the first held in a slow mocked `validateCatalogRefs`, and as 100
+    concurrent pairs without the hook.
+  - Two changes that are each valid alone but break the XP ceiling
+    together: one gets a 422, and the stored state keeps the ceiling.
+  - A trait bought while a portrait upload is held open survives it, with
+    its XP charge.
+  - With a mocked clock that steps back, `lastModified` still increases.
+  - A duplicate trait or talent id gets a 422.
+
+  NB-61 moves to `resolved.md`. Typecheck and tests green.
+
+- **4a-ii — Client write queue (the gate).** Decisions S4-5, S4-9.
+  1. **NB-65, confirm / deny:** Playwright on the dev server with
+     `page.route` delaying PATCH responses by about a second. Fire two
+     quick edits to one array field (two weapon removals in the
+     equipment list), then two quick edits from different hosts (the
+     sheet's editable `Unspent XP` and an equipment add), and compare
+     the persisted state with the intent.
+  2. **If confirmed, the queue** (S4-5's rules), a DOM-free module with
+     its transport passed in, so `node:test` covers it. Every sheet
+     writer moves onto it:
+     - `equipment-list`: remove by weapon id (`#removeWeapon` takes an
+       index today); the `combat.carried` re-map is computed when sent.
+     - `weapon-slots`: "this slot holds this weapon id" (or nothing), not
+       the whole index tuple read from the selects.
+     - `armor-slot`: unchanged intent (a slot and a catalog id).
+     - `editable.mjs` and the portrait crop: they abort the previous
+       request today; they replace a waiting write instead.
+     - The portrait upload stays outside the queue. After 4a-i it writes
+       only its own fields, and a long upload would block every other
+       edit. The crop PATCH after it is queued.
+  3. **Monotonic adoption:** `setCurrentCharacter` ignores a character
+     with the same id and an older `lastModified` than the current one.
+     It is the shared path, since SSE calls it too. Otherwise a late SSE
+     echo of an earlier write can roll state back between two queued
+     writes.
+  4. If writers stop calling `api.patchCharacter` directly, amend
+     ADR-017 §patch-helper in place (anchor unchanged) and its summary
+     line in `AGENTS.md`.
+  5. **`api.getQualities()`:** pinned to `CATALOG_LOCALE`, throws on a
+     non-2xx response like `getWeapons()`.
+
+  **Done when:**
+  - NB-65 is resolved with regression tests, or denied with the evidence
+    (`✅ Denied`, moved to `resolved.md`).
+  - Browser, with delayed responses: two quick weapon removals remove
+    exactly those two weapons; a slot change right after a removal lands
+    on the chosen weapon; edits from two hosts both persist; an edit
+    followed at once by leaving the sheet persists.
+  - Browser: a PATCH the server applied but whose response is lost is
+    followed by a refetch, and the next edit builds on the refetched
+    state.
+  - The existing sheet writers still work (editable field, equipment add
+    / remove, weapon slot, armor slot, portrait upload and crop), each
+    with one render per host per PATCH and none on the SSE echo.
+  - Typecheck and tests green.
+
+- **4b — The picker (dialog side).** Decisions S4-7, S4-8, S4-10, S4-12,
+  S4-14; inherited rules above.
+  1. **Catalog loading:** one cache per catalog (traits, vocabulary,
+     qualities, weapons, armor), warmed when the host renders, so the
+     loader is normally never seen (S2-4); `createTraitNames` built once
+     per load. Replace `trait-list`'s module-scope `ensureLibrary()`
+     (it fetches at `navigator.language`, against decision 14).
+  2. **Entry adapter** (pure, in `public/utils/`, tested in
+     `test/client-*.test.mts` by importing the `.mjs`): catalog entry +
+     names + `unspent` + the character's `traditions` →
+     `TraitEntryView`. `name` is the full name; `meta` is `entryMeta`;
+     per rank, `cost` is the cumulative price ("30 XP"), `unavailable`
+     is "N short" when `!canAfford(unspent, traitDelta(null, tier))`,
+     `effects` and `actions` follow the inherited rule. Until 4d the
+     caller passes the `unspent` captured at open: a selection click
+     rebuilds two cards, and those two must not disagree with the rest.
+     Carry an action's `*` marker through to the rendered entry (step
+     3c-iii); `ActionLine` has no marker field yet.
+  3. **Counter and status:** move `renderCounter` /
+     `renderSelectionStatus` from `dev/catalog-picker/frame.mjs` into a
+     public module; the gallery imports them with its fixture values.
+     The trait caller feeds the current `unspent` and the projection
+     (`applyDelta`). Blocked reasons cover affordability and "already
+     learned" (S3-1).
+  4. **Dialog call:** title per the `picker` frame; `exclude` = learned
+     ids; search (S4-8); Source chips; `renderCard` → `renderTraitEntry`;
+     `renderPreview` → `renderTraitPreview` over `traitCardLines(…,
+     { preview: true, traditions })`; commit label per the D18 check;
+     `canCommit`; `signal` aborted when the host disconnects;
+     `returnFocus` → the current "+" button (hosts `rebuild()` their
+     children, so the opener is often gone).
+  5. **Update builders** (S4-14), pure, in `public/utils/` (working name
+     `learned-updates.mjs`), tested in `test/client-*.test.mts`. Each
+     takes the current character and returns the updates plus what they
+     cost or give back, "nothing to do", or "stale" with a reason:
+     - learn (id, tier, source): stale when already learned or no longer
+       affordable;
+     - raise and lower (id, tier), as two functions: a raise never lowers
+       and a lower never raises, whatever the tier has become since the
+       click; reaching a tier already held is "nothing to do";
+     - remove (id): "nothing to do" when it is already gone.
+
+     Array order and the other entries stay untouched, and the refund cap
+     comes from `applyDelta`. 4c uses the reported refund for its
+     confirmations. Shape the module so step 5 can add talents to it.
+  6. **Save:** queue the learn builder's PATCH, `[{ field: "traits", value
+     }, { field: "experience.unspent", value }]`. It runs when the write
+     is sent, which is the S2-5 re-check; a stale pick is reported in the
+     S4-7 line instead of saved. Failures per S4-7.
+  7. **Focus after a save:** the dialog hands focus back to "+", then the
+     response rebuilds the panel and focus falls to `<body>`. Restore it
+     after a rebuild by a stable key on the control, not by position.
+     Build it into `NagaraElement.rebuild()` so 4c's discs use it and
+     the equipment and armor hosts can (S4-10).
+  8. **Creation form:** it renders the same element, and `isWritable()`
+     is true for every client-owned field there. "+" stays inert in
+     `create` mode, with no handler and no PATCH, until the parent's
+     step 6.
+  9. **NB-66 and opening time:** on the full real list (124 entries) in
+     Chromium, measure:
+     - a selection click, as the tracker describes;
+     - a full re-render of every card, which decides S4-12;
+     - opening, from the click on "+" to the painted dialog with warm
+       caches. With an array, every card is built before `showModal()`
+       runs. Aim for 200 ms or less.
+
+     If NB-66 is confirmed, add `content-visibility: auto` with a
+     measured `contain-intrinsic-size` to the list items and
+     browser-check find-in-page, scroll anchoring, focus / Tab into
+     skipped cards and the `entryPaint` colour transitions. Resolve or
+     deny it, and record all three numbers in this sub-step's ✅
+     blockquote.
+  10. The sheet keeps its current card markup until 4c; only the "+"
+      button gains its handler.
+
+  **Done when** (browser): from the sheet's "+", the dialog lists every
+  trait minus the learned ones; search and the chips work; ranks above
+  the balance show "N short" and cannot be selected; the preview shows
+  the selection's compact lines. F1 commits one PATCH carrying `traits`
+  and `unspent − 10`, and the slot's base damage grows by 2; keyboard
+  focus is on the new "+" afterwards. A stale pick (unspent lowered from
+  a second context before committing) is reported, not saved. A forced
+  422 (route intercept) shows the field's own reason in the alert line
+  and changes nothing. ✕, Escape, `hashchange` and sheet teardown close
+  the dialog with focus back on "+". The public role sees no "+"; the
+  creation form's "+" does nothing. The adapter's and builders' unit
+  tests and the gallery (scenarios and fixture test) pass; NB-66 is
+  resolved or denied and S4-12 is decided.
+
+- **4c — Sheet card (design D22).** Decisions S4-3, S4-4, S4-7, S4-11,
+  S4-14.
+  1. **CSS:** the compact card and compact rank rules leave the dialog
+     scope for the card's own (S4-3), together with the rules they share
+     with the full entries: `.entry-meta`, the outside-traditions mark,
+     the `button[interestfor]` triggers and the `[role="tooltip"]`
+     popover, including their parts in the `responsive` (tap zones) and
+     `motion` layers. The dialog preview must look the same at every
+     layout (gallery regression).
+  2. **Sheet context renderer** beside `renderTraitPreview` in
+     `catalog-entry.mjs`:
+     - The discs are `<button>`s: a later disc raises to its rank, a
+       lower learned disc lowers to it. Settle what the held rank's own
+       disc is (no action, so probably not a button) against the Figma
+       component.
+     - An unaffordable raise disc is `aria-disabled` with its reason.
+     - The disc tooltip names the action and cost ("Raise to Master ·
+       30 XP", "Lower to Novice · 20 XP back") and carries the full rank
+       line. It opens on hover and focus and closes on Escape, but never
+       on a tap or click: there the disc acts. `hintFor` sets
+       `popoverTargetElement`, which toggles on click, so the discs need
+       a variant without it.
+     - Touch (S4-11): a tap on a raise disc opens the inline confirmation
+       with the price; a tap on the rank text opens the full line. The
+       text is a real control (design D17), out of the tab order where
+       the disc's tooltip already carries the line and in it on
+       read-only sheets.
+     - ✕ (`Icon/Muted`, placeholder Close glyph) switches the card to
+       its Confirm-remove state (Remove / Keep, plain buttons).
+     - The vacant card is `<button aria-label="Add trait">` with the Plus
+       Trait glyph.
+     - On read-only sheets: no ✕, no vacant card, inert discs.
+  3. **Cards without a catalog entry.** All of them show the title-cased
+     id as the name and the stored rank on the discs:
+     - *Loading:* no meta or rank lines yet; they fill in when the
+       catalogs arrive.
+     - *Failed load:* the same, plus one "Trait catalog unavailable" line
+       and a Retry in the panel.
+     - *Unknown id* (renamed or removed in the catalog): "No longer in
+       the catalog", inert discs, and a working ✕ that refunds the held
+       tier. The server rejects any `traits` write that still contains an
+       unknown id, so one ✕ removes **every** unknown entry in one PATCH
+       and its confirmation names them all. Until then, learning, raising
+       and lowering fail with the S4-7 line naming the id.
+  4. **Host:** one card per learned trait plus the vacant card;
+     `deps = ["traits", "experience", "traditions"]`; unspent XP in the
+     panel heading; horizontal scroll; the legacy `section#traits` rules
+     retired. An open confirmation is kept by trait id, so a rebuild for
+     another change doesn't close it.
+  5. **Actions:** raise, lower and remove are one queued PATCH each,
+     from 4b's builders, with S4-4's confirmations and S4-7's errors.
+     Focus returns to the same disc after a raise or lower, and to the
+     next card (or "+") after a removal (4b's restore).
+
+  **Done when** (browser):
+  - On F1's character, raise novice → adept (−20; F2's reaction appears
+    in the response), lower adept → novice (+20, no confirmation), then
+    remove with confirmation (+10, back to the start). The same run by
+    keyboard alone never loses focus.
+  - With touch emulation, a tap on a raise disc shows the price and
+    spends nothing until confirmed, and a tap on a clamped rank text
+    shows the full line.
+  - A trait added by a raw API PATCH without charging (the S2½ legacy
+    case) asks before lowering or removing and names the capped refund.
+  - An unaffordable raise disc is `aria-disabled` and gives its reason.
+  - A slow, a failed and a retried catalog load each show their state. A
+    character file edited to hold two unknown trait ids shows both cards,
+    and one confirmed ✕ clears both.
+  - F3 – F9 hold per the fixtures table.
+  - The public role sees no editing controls, and can still open a
+    clamped rank line.
+  - One render per host per PATCH, none on the SSE echo.
+  - The dialog preview is unchanged in the gallery, and screenshots
+    match the Figma Sheet variants of `Organisms/Compact card` and
+    `Organisms/Vacant card`.
+
+- **4d — Live balance, SSE, step gate and close-out.** Decisions S4-2,
+  S4-6, S4-12, S4-13.
+  1. **Refresh hook** (S4-6) in `catalog-dialog.mjs`; rewrite the "The
+     rendered data is frozen at open" line of its header comment in the
+     same commit.
+  2. **The trait caller** subscribes to `experience` / `traits` /
+     `talents` while its dialog is open. `canCommit` and the header read
+     current state; a selection learned elsewhere is blocked, not
+     cleared. It unsubscribes when the dialog settles.
+  3. **Live cards (NB-67), if S4-12 says so:** the refresh also rebuilds
+     every card whose availability marks changed, from current `unspent`,
+     and drops entries learned elsewhere from the list. The selected
+     entry stays visible and Blocked in that case. Scroll position,
+     search, chips and focus survive the refresh. Otherwise the marks
+     stay as captured at open and NB-67 stays deferred, with 4b's numbers
+     added to its entry.
+  4. **A gallery scenario** that changes the balance, up and down, while
+     the dialog is open.
+  5. **NB-82** (S4-13): a `playerId` that isn't the owner's subscribes as
+     public instead of getting a 403. `broadcast.mts` already gives such
+     a client the public payload. Replace the test that asserts the 403
+     (`test/api.test.mts`) with one that checks the public payload.
+  6. **NB-64, confirm / deny** per the tracker: the stream intercepted
+     with one 503, then passed through; and a dropped stream with a PATCH
+     from a second context before it resumes. If confirmed: reconnect
+     explicitly with backoff, refetch the character on every (re)open
+     (adopted through 4a-ii's monotonic path), and show an interim "live
+     updates off" line. `EventSource` hides the status code, so that
+     refetch also decides whether to go on: a 404, like the
+     `character-deleted` event the client ignores today, is final, and
+     the sheet says the character is gone instead of retrying. Narrow the
+     roadmap's "SSE reconnection improvements" item to what remains
+     (`Last-Event-ID`).
+  7. **The step gate** (the parent's done-when, amended by the drift
+     table): F1 and F8; an overspend surfaced as a 422 with nothing
+     changed; renders as in 4c; no editing controls for the public role.
+     From a second context while the dialog is open: the counter and
+     projection update, a now-unaffordable held selection shows the
+     Blocked footer, the live region announces the new balance, and
+     nothing refreshes after close, `hashchange` or `signal`. With
+     NB-67 in: a DM grant unlocks a rank marked "N short", and it can be
+     learned without reopening. A second player watching the sheet sees
+     each change live; hard-deleting the character stops the retries.
+  8. **Close-out:**
+     - Follow-up 7 ⏳ Partial in the parent, its remainder pointing at the
+       widened roadmap item (S4-2).
+     - The parent's step 4 ✅ with its divergences, plus its Progress
+       line.
+     - NB entries closed or re-triaged.
+     - Roadmap: "Concurrency and freshness hardening" loses what landed;
+       "Client error handling" notes the interim panel alert.
+     - The sweep list below.
+     - This plan archived to `done/`.
+
+  **Done when:** all of the above in the browser; typecheck and tests
+  green.
+
+## In parallel (non-blocking)
+
+- **Rank `summary` authoring:** 173 of the 372 rank lines per locale
+  still fall back to the full rank description (the todo count in
+  `test/client-trait-format.test.mts`), so sheet cards read wordy until
+  the user authors them (S0-3 style rules, `docs/reference-authoring.md`
+  §0.8).
+- **Term markers** (design D17; moved here from the parent's step 4):
+  - Add the `{kind:id}` / `{kind:id|text}` rule to
+    `docs/reference-authoring.md`.
+  - Mark both locales: qualities first, then the `check` attribute
+    words.
+  - A lint test: every marker resolves to a known id, and EN and RU carry
+    the same marker set.
+  - The renderer turns markers into Term tooltip triggers and highlighted
+    attribute words.
+
+  Until then, text renders plain and the attribute word is highlighted by
+  exact match on the localized name (it matches all 45 English check
+  effects; inflected Russian forms stay plain). If still open at
+  close-out, it returns to the parent plan or gets a roadmap item.
+- **Russian vocabulary** (`TODO(vocabulary-ru)`, swept by the parent): 15
+  attribute abbreviations and 15 trigger names.
+- **Assets** (DS §assets, placeholders): the `*` marker glyph (the S3c-2
+  Figma follow-up) and the card-remove ✕.
+- **NB-81:** author the one-handed axe in both locales.
+
+## Verification
+
+- `npm run typecheck` clean and `npm test` green at every sub-step.
+- Browser checks per sub-step with Playwright MCP in Chrome Canary
+  (**ui-browser-verify**, **ui-navigation-playbook**). Prepend the UTF-8
+  console line before node commands in PowerShell.
+- Development characters made for a check are disposable (pre-launch):
+  remove them afterwards with `scripts/hard-delete.mts`.
+- Server-side changes: 4a-i (the write path) and NB-82 in 4d; everything
+  else is client code, CSS, docs and trackers.
+
+## References to sweep on completion
+
+None yet. Every code-side `TODO(<scope>)` this plan adds is listed here.
+Expected not to belong here: `TODO(trait-recall)` at the dialog's spare
+column (it cites the roadmap item).
+
+## Progress
+
+- [ ] 4a-i — Server write path: NB-61, portrait upload, duplicate ids
+- [ ] 4a-ii — Client write queue: NB-65 gate, `getQualities()`
+- [ ] 4b — The picker (dialog side), update builders, NB-66
+- [ ] 4c — Sheet card (design D22)
+- [ ] 4d — Live balance (NB-67 per S4-12), NB-64, NB-82, step gate and
+  close-out

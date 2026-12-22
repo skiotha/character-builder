@@ -17,7 +17,9 @@ Step-3 decisions recorded 2026-12-19 (see "Step-3 decisions"); step 3
 split into 3a / 3b / 3c (S3-6). Step-3c decisions
 recorded 2026-12-22 (see "Step-3c decisions"): 3c splits into 3c-i – 3c-iv
 and a units step 3d joins it. Step 3, including 3e (NB-79), done
-2026-12-22. Step 4 (traits picker) is next. This plan blocks
+2026-12-22. Step 4 (traits picker) runs in its own plan,
+[`catalog-picker-traits-plan.md`](./catalog-picker-traits-plan.md)
+(split 2026-12-22; decisions S4-1 – S4-14 there). This plan blocks
 [`phase6-chunkI-plan.md`](./phase6-chunkI-plan.md) step 3, which is now a
 pointer here.
 **Owner:** user (design authority + catalog authoring) + agent
@@ -224,15 +226,19 @@ sketches remain provisional where a follow-up changes their assumptions.
   > where each lands (S3-5, same list there):
   > - Full live refresh of cards, ownership and `exclude` (option C) —
   >   NB-67, after the NB-66 containment check; unscheduled until the user
-  >   says ready.
+  >   says ready. _Decided 2026-12-22: the traits plan's 4d builds it if
+  >   4b's measurement allows (S4-12)._
   > - Per-sheet PATCH serialization — NB-65; confirm or deny first, then
   >   built before step 4 enables sheet spending if confirmed.
+  >   _Scheduled 2026-12-22 as the gate of the traits plan's 4a-ii (S4-5)._
   > - Cross-client conflict policy (accepted risk vs. relative updates vs.
   >   an optimistic precondition) — NB-60, NB-61, NB-62, NB-63; the
   >   interim stance is accepted risk (ADR-003) plus the S2-5 save-time
-  >   re-check.
+  >   re-check. _NB-61 confirmed 2026-12-22 and fixed in the traits plan's
+  >   4a-i; the rest of the policy is unchanged._
   > - SSE resilience (dead stream, no catch-up) — NB-64; the S2-5
-  >   re-check stays the backstop.
+  >   re-check stays the backstop. _Folded 2026-12-22 into the traits
+  >   plan's 4d (S4-9)._
 3. **Low — Tradition contract coordination (steps 0 / 1 / 7).** Writable
   ability IDs becoming server-owned tradition keys is a **breaking
   behavior change**, despite retaining `string[]`. Its operational
@@ -276,12 +282,22 @@ sketches remain provisional where a follow-up changes their assumptions.
   focus restoration, stale selection handling, and dropping late
   responses after teardown. Include catalog-load and mutation failure /
   retry behavior, not just pick / Escape success paths.
+  _Step-4 half planned 2026-12-22 in the traits plan's 4b: `signal`
+  aborted on host teardown, `returnFocus` to the rebuilt "+", late
+  responses dropped, failed saves per S4-7._
 7. **Medium — Observable engine verification (step 4).** The actual
   `polearm` entry grants +2 bonus damage at novice and Reach Strike at
   adept, not qualities or flags. Weapon slots currently do not display
   flags. Choose accurate fixtures and explicit display locations for
   resolved outputs before claiming the G.2-deferred verification is
   discharged; catalog previews alone do not prove engine application.
+  _Settled 2026-12-22 (traits plan S4-2): check what the sheet shows
+  today (weapon and armor slots, attributes, the D34 badge) plus the
+  PATCH response for flags, special attacks, reactions and traditions;
+  no new display surface. Fixtures F1 – F9 are listed there. The
+  verification closes ⏳ Partial; the remainder goes to the roadmap's
+  "Traditions display surface" item, widened at the traits plan's
+  close-out._
 
 ## Step-0 metadata decisions (2026-10-23, with the user)
 
@@ -629,6 +645,8 @@ Step 3a's browser check later filed `NB-68` (creation-form error surfacing).
   `signal`), with no refresh after that. The S2-5 save-time re-check stays
   mandatory — the SSE stream can be down (NB-64). The dialog's own commit
   closes it before the PATCH, so its own echo never arrives while open.
+  _Amended 2026-12-22 (traits plan S4-12): the frozen card list becomes a
+  live one (option C) if the measured re-render cost allows it._
 - **S3-2. Telling the player: reuse the existing design.** The counter
   cross-fades as design D24 draws it (instant under reduced motion), an
   unaffordable held selection shows D18's Blocked footer with the
@@ -1481,77 +1499,19 @@ revisited during planning of their owning steps, not deferred to close-out.
   > the XP and formatter work also settled damage units and weapon
   > alternatives. Step 4 can consume the compact lines directly.
 
-- **Step 4 — Traits picker (view mode).**
-  `trait-list.mjs` becomes a real
-  editor on `createCatalogCache(api.getTraits)`: vacant card opens
-  `openCatalogDialog` with all traits minus learned ids (decision 13),
-  filter groups `source` (ability / spell) and tradition (open item B) —
-  no `category` group, it duplicates `source` (S2b-4) — search over
-  `name` + `tags` + derived summary text; card = name,
-  `startingEquipment`, derived enhanced-attribute line, description, three
-  rank blocks with check attribute, **full** effect / specialAttack /
-  reaction detail per rank, each rank block selecting that rank (S2-1)
-  and labelled with its cumulative cost; `canCommit` reports unaffordable
-  / ineligible selections (design D16 / D18: such ranks are
-  `aria-disabled` and carry the reason in their head, so `canCommit` is
-  the backstop; the footer status describes the selection); the preview
-  slot shows `traitCardLines` for the selection. Commit → one PATCH
-  `[{ field: "traits", value }, { field: "experience.unspent", value }]`;
-  422 → inline error, no state change. Sheet card: compact lines from
-  `traitCardLines`, the grade discs as the N/A/M control (design D22:
-  a later disc raises, a lower learned disc lowers), a remove button with
-  an inline confirmation (naming the refund after the S2½-2 cap), each a
-  single atomic PATCH with symmetric
-  refund; `experience.unspent`
-  shown in the panel heading; `deps = ["traits", "experience"]`. Horizontal
-  scroll of cards (interim CSS only). **Dialog freshness (S3-1 / S3-2):**
-  add the refresh hook to `catalog-dialog.mjs` (rewriting the "frozen at
-  open" line of its header comment in the same commit), have the sheet
-  subscribe to `experience` / `traits` / `talents` while its dialog is
-  open and release on settle, add a gallery scenario that changes the
-  balance while open, and verify in-browser with a real state change from a
-  second context (counter and projection, Blocked footer for a now
-  unaffordable held selection, the live-region announcement, no refresh
-  after close / `hashchange` / `signal`). Re-measure the list re-render
-  cost with the real catalog (NB-66) and confirm or deny NB-65 before
-  sheet spending is enabled. Reassess dialog lifecycle (review follow-up
-  6); choose display locations and
-  fixtures for resolved outputs under follow-up 7.
-  - **Term markers — non-blocking.** A separate authoring task (design
-    plan D17); step 4 does not wait for it.
-    - Add the `{kind:id}` / `{kind:id|text}` rule to
-      `docs/reference-authoring.md`.
-    - Mark both locales: qualities first, plus the `check` attribute
-      words.
-    - Add a lint test: every marker resolves to a known id, and EN and
-      RU carry the same marker set.
-    - Teach the renderer to turn markers into Term tooltip triggers and
-      highlighted attribute words.
-
-    Until the task lands, the text renders plain and the attribute
-    word is highlighted by exact match on the localized name. That
-    matches all 45 English check effects; inflected Russian forms stay
-    unhighlighted.
-  - **Spell check attribute — implied Resolute** (decided 2026-10-31).
-    Every spell is cast with Resolute, a system rule rather than
-    per-spell data, so the spell data carries no `check` for it. The
-    entry and card Attributes line for a spell is Resolute plus any
-    `check` and `setBase` candidates on its effects, deduplicated. Use
-    `traitCardLines` (one place for the entry, preview and sheet card).
-    The rule is documented in `docs/reference-authoring.md` §0.8
-    (`check`), so the sibling apps derive the same line.
-  - The entry density (full / middle / A / B) is chosen in the design
-    rounds.
-
-  **Done when:** in-browser: add `polearm` (novice) → unspent −10 and
-  +2 bonus damage on a carried long-quality weapon; upgrade to adept →
-  −20 more and Reach Strike appears; downgrade → +20; remove → back to
-  start for a policy-eligible purchase. Verify qualities / flags with
-  separate appropriate fixtures and visible resolved output before closing
-  the G.2-deferred verification. Add a tradition
-  ability → `traditions` populated in the PATCH response; overspend →
-  422 surfaced, nothing changes; one render per host per PATCH, none on
-  the SSE echo; public role: zero controls.
+- **Step 4 — Traits picker (view mode).** _Split out 2026-12-22_ into
+  its own plan,
+  [`catalog-picker-traits-plan.md`](./catalog-picker-traits-plan.md),
+  which owns the scope, the decisions (S4-1 – S4-14), the fixtures for
+  the resolved-output check (review follow-up 7) and the gate. It runs
+  as five sub-steps: 4a-i server write path (NB-61), 4a-ii client write
+  queue (NB-65 as the gate, `getQualities()`), 4b the picker caller
+  (NB-66), 4c the D22 sheet card, 4d live balance (S3-1 / S3-2, NB-67),
+  NB-64, NB-82 and the step gate. The
+  former text of this step, amended by that plan's drift table, and the
+  non-blocking Term-markers task moved there; implied Resolute (3c-iv)
+  and the entry density (design D29) were already settled.
+  **Done when:** that plan closes.
 - **Step 5 — Talents picker (view mode).** `talent-list.mjs` on
   `createCatalogCache(api.getTalents)`; same dialog with `source` filter
   (boon / sin), simpler card (name, description, effects summary if any,
@@ -1564,7 +1524,9 @@ revisited during planning of their owning steps, not deferred to close-out.
   Either add an entry-level `summary` to boons / sins (the lint's
   140-code-point cap, both locales), or derive it from `effects`.
   Boon PATCH carries `talents` + `experience.unspent`; sin PATCH carries
-  `talents` + `experience.unspent` + `experience.total`.
+  `talents` + `experience.unspent` + `experience.total`. Build both with
+  the update-builder module and the write queue from step 4 (traits plan
+  S4-14, S4-5), not with new arithmetic here.
   **Integration obligation — picker level-up for owned talents** (raised in the
   styling plan's 5b review, 2026-12-12). The user asked that, when the
   character already owns level 1 or 2 of a multi-level talent before the
@@ -1607,7 +1569,10 @@ revisited during planning of their owning steps, not deferred to close-out.
   replacing the hidden `experience.total` input. Fold in NB-68 (the form
   shows a server rejection only as a generic line at the bottom): surface
   `details[].error` beside the field, and decide whether the `Unspent XP`
-  input stays editable at creation.
+  input stays editable at creation. Also fold in NB-56 (folded
+  2026-12-22): the creation form sources from the client
+  `DEFAULT_CHARACTER`, which still has the pre-Chunk-D `combat` shape and
+  `schemaVersion: 1`.
   **Done when:**
   in-browser: create with 2 novice + 1 adept → POST 201, sheet shows
   unspent 0 and the three traits; mixed trait / boon spending uses the same
@@ -1697,7 +1662,8 @@ empty list is fine — state it explicitly.
     - [x] Step 3c-iv — Meta lines and assembly _(2026-12-22)_
   - [x] Step 3d — Damage and armor units _(2026-12-22; after 3c-i, before 3c-ii)_
   - [x] Step 3e — Weapon predicate alternatives (NB-79) _(2026-12-22)_
-- [ ] Step 4 — Traits picker (view mode)
+- [ ] Step 4 — Traits picker (view mode) _(runs in
+  `catalog-picker-traits-plan.md`, sub-steps 4a-i – 4d)_
 - [ ] Step 5 — Talents picker (view mode)
 - [ ] Step 6 — Creation mode (shared staged draft)
 - [ ] Step 7 — Close-out

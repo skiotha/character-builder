@@ -882,9 +882,9 @@ Deferred from Phase 5 Session 4.5 (ADR-013 implementation). Functional
 correctness is already ensured; these are tightening passes.
 
 - [ ] Tighten `handleUploadPortrait` payload — currently passes the full
-      character object to `updateCharacter`. The `skipUndefined` merge in
-      storage prevents data clobber, but the call should be narrowed to
-      `{ portrait: { path, status }, lastModified }` for explicitness.
+      character object to `updateCharacter`, which rolls back every change
+      made while the upload was running (NB-61). Narrow the call to
+      `{ portrait: { path, status } }`; storage stamps `lastModified`.
 - [ ] Add `no-restricted-imports` lint rule for `#models/storage` — enforce
       ADR-013 carve-out at tooling level. Requires a lint config (ESLint or
       equivalent). Until then, rely on review + verification grep:
