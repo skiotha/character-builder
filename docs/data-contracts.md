@@ -226,9 +226,13 @@ The legacy dotted-path `target` strings, the `add`/`mul`/`set` modifier verbs, a
 
 ```jsonc
 { "kind": "type" | "quality" | "id", "values": ["string"] }   // or { "kind": "any" } (no values)
+{ "kind": "anyOf", "predicates": [
+  { "kind": "quality", "values": ["short"] },
+  { "kind": "type", "values": ["light"] }
+] }
 ```
 
-`appliesTo: WeaponPredicate[]` is AND-composed across entries, OR within `values[]`; default is a single `{ kind: "any" }`. Predicate `kind: "subtype"` is **not** part of the vocabulary.
+`appliesTo: WeaponPredicate[]` is AND-composed across entries, OR within `values[]` or `anyOf`; default is a single `{ kind: "any" }`. An `anyOf` entry contains two or more `type` / `quality` / `id` leaves, never `any` or another group (ADR-015 §weapon-predicates). Predicate `kind: "subtype"` is **not** part of the vocabulary.
 
 > **Conditional secondaries are skipped.** `appliesTo` narrows per-slot
 > `combat` / `weaponQuality` / `flag` effects. On a character-level
@@ -330,7 +334,7 @@ re-dedupe. The `Action` shape is:
   "ignoresArmor": true,                      // optional, manual triggers only — bypasses target armor
   "inflicts": ["bleeding", "stunned"],       // optional — status ids from reference/statuses.{locale}.json; engine declares, siblings model lifecycle
   "isFree": true,                            // optional, manual triggers only — does not consume the action economy
-  "appliesTo": [ /* WeaponPredicate[] */ ],   // optional — narrows which carried slots the action applies to (AND-list, OR within values[])
+  "appliesTo": [ /* WeaponPredicate[] */ ],   // optional — narrows which carried slots the action applies to (AND-list, OR within values[] or anyOf)
   "effects": [ /* ResolvedEffect[] */ ]       // optional, per use only (e.g. Mighty Blow grows the live die by 4 faces)
 }
 ```

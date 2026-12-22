@@ -343,14 +343,17 @@ when the designer changes the loop.*
   the slots holding polearms and no others. Each carried weapon has its own
   attack attribute (default `accurate`), base damage, bonus damage, and
   quality set.
-- **Engine.** The combat phase runs once per non-empty slot; `appliesTo`
-  weapon predicates (`any` / `type` / `quality` / `id`; AND across entries,
-  OR within `values[]`) select the slots an effect touches.
+- **Engine.** The combat phase runs once per non-empty slot. All `appliesTo`
+  entries must match that weapon. `any` always matches; `type`, `quality`
+  and `id` match any of their `values[]`. A flat `anyOf` group matches if
+  at least one of its two or more `type` / `quality` / `id` predicates
+  matches. It counts as one entry in the surrounding AND list.
   `attackAttribute` is `setBase`-only and resolves per ES §setbase. A
   weapon's own effects and qualities enter with implicit
   `appliesTo` = itself, so they never bleed across slots.
-- **Where.** `deriveCombatSlots` in `src/rules/derived.mts`;
-  ADR-014, ADR-015 §placement-table.
+- **Where.** `deriveCombatSlots` in `src/rules/derived.mts`,
+  `matchesPredicates` in `src/rules/applicator.mts`;
+  ADR-014, ADR-015 §weapon-predicates, §placement-table.
 
 ### ES §dice-conventions — damage and armor are dice, changed four ways
 
@@ -407,7 +410,9 @@ when the designer changes the loop.*
   actions are **declarative pass-through**: `damageBonus`, `ignoresArmor`,
   `inflicts`, `isFree`, `appliesTo` reach siblings verbatim and the engine
   never inlines weapon stats. Siblings resolve them against the live
-  carried weapon at play time. An action's `effects[]` apply only on use:
+  carried weapon at play time using the same predicate rules as passives.
+  Novice Off-Hand Strike accepts the `short` quality **or** the `light`
+  type, including a weapon with both. An action's `effects[]` apply only on use:
   Iron Body adept grows a melee die by four faces; Mighty Blow grows
   that live die by four more for one attack (d8 → d12 → d16), not a
   separate `damageBonus` die. `isFree` is valid on `manual` triggers only.

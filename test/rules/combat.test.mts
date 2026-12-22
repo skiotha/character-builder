@@ -142,6 +142,27 @@ describe("matchesPredicates", () => {
 // ── deriveCombatSlots — predicate routing ──────────────────────────
 
 describe("deriveCombatSlots: predicate routing", () => {
+  it("requires both the anyOf group and its neighboring predicate on the same weapon", () => {
+    const char = withLoadout([
+      weapon("blade", "main", 4, ["short"]),
+      weapon("knife", "light", 4),
+    ], [0, 1, 0]);
+    char.effects = [{
+      target: { kind: "combat", field: "baseDamage" },
+      modifier: { type: "addFlat", value: 2 },
+      appliesTo: [
+        { kind: "anyOf", predicates: [
+          { kind: "type", values: ["light"] },
+          { kind: "id", values: ["axe", "blade"] },
+        ] },
+        { kind: "quality", values: ["short", "own"] },
+      ],
+    }];
+    // Only the blade passes both: the knife lacks the quality, own misses the group.
+    const { carried } = recalculate(char, emptyRegistry).combat;
+    assert.deepEqual(carried.map((slot) => slot?.baseDamage), [6, 4, 0]);
+  });
+
   it("addFlat with type predicate routes to matching slot only", () => {
     const sword = weapon("longsword", "main", 4);
     const polearm = weapon("halberd", "polearm", 6);

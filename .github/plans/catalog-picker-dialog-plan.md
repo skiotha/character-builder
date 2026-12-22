@@ -13,11 +13,11 @@ decisions"); step 2b done 2026-10-25. The dialog's visual design ran in
 [`catalog-picker-styling-plan.md`](./done/catalog-picker-styling-plan.md)
 (2026-11-15 – 2026-12-19); step 2 done 2026-12-19. Step-2½ decisions
 recorded 2026-12-19 (see "Step-2½ decisions"); step 2½ done 2026-12-19.
-Step-3 decisions recorded 2026-12-19 (see "Step-3 decisions"); step 3 is
-split into 3a / 3b / 3c (S3-6) and is still open. Step-3c decisions
+Step-3 decisions recorded 2026-12-19 (see "Step-3 decisions"); step 3
+split into 3a / 3b / 3c (S3-6). Step-3c decisions
 recorded 2026-12-22 (see "Step-3c decisions"): 3c splits into 3c-i – 3c-iv
-and a units step 3d joins it. Steps 3c and 3d done 2026-12-22.
-Step 3e (NB-79) is next and gates step 4. Blocks
+and a units step 3d joins it. Step 3, including 3e (NB-79), done
+2026-12-22. Step 4 (traits picker) is next. This plan blocks
 [`phase6-chunkI-plan.md`](./phase6-chunkI-plan.md) step 3, which is now a
 pointer here.
 **Owner:** user (design authority + catalog authoring) + agent
@@ -782,9 +782,10 @@ is rewritten (see step 3c below). Gaps found on the way are filed as
 - **S3c-9. Phrase table.** Trigger labels and standalone weapon types
   agreed and cataloged in 3c-i; 3c-iii composes them with `isFree` and
   the remaining predicate wording. **Settled 2026-12-22:** keep 3c-iii
-  formatter-only. Withhold the entire weapon phrase and mark the line
-  `*` ("see description") for mixed kinds until step 3e (NB-79), or
-  when any weapon id has no catalog name (one-handed axe, NB-81).
+  formatter-only. Step 3e replaced the interim mixed-kind marker with
+  explicit `anyOf` groups (NB-79). Still withhold the entire weapon phrase
+  and mark the line `*` ("see description") when any weapon id has no
+  catalog name (one-handed axe, NB-81).
 - **S3c-10. 3c is split** into 3c-i – 3c-iv, plus the units step 3d (see
   the steps). Each is its own commit with its own confirmation stop.
 
@@ -822,7 +823,8 @@ Predicate wording for `appliesTo` on an action or a line:
 | `type` | standalone type phrases joined by "or" (`heavy weapons or polearms`, `bows or firearms`) |
 | `quality` | the quality names joined by "or", then "weapons" (`precise or short weapons`) |
 | `id` | the weapon names from the weapon catalog, joined by "or" |
-| two entries | AND across entries. Novice Off-Hand Strike needs "short **or** light weapons"; the data cannot express this yet (NB-79). Do not reinterpret AND as OR. |
+| `anyOf` | alternatives joined by "or" (`short or light weapons` for novice Off-Hand Strike, NB-79) |
+| multiple entries | AND across entries. Parenthesize alternatives, including multi-value leaves, e.g. `(short or light weapons) and precise weapons`. |
 
 Weapon-type names are in `reference/vocabulary.en.json`. `light` is
 "light weapons" to avoid conflating the type with the `short` quality.
@@ -1463,7 +1465,23 @@ revisited during planning of their owning steps, not deferred to close-out.
       malformed groups, action pass-through and both locales. Verify the
       browser formatter reads `free; short or light weapons` for novice
       Off-Hand Strike. Run typecheck and the full suite; resolve NB-79.
-- **Step 4 — Traits picker (view mode).** **Blocked on step 3e (NB-79).**
+
+    > ✅ **Completed 2026-12-22.** Divergences from the text above:
+    > - Agreed wire shape: `{ kind: "anyOf", predicates: [...] }`, at least
+    >   two `type` / `quality` / `id` leaves, no `any` or nesting. Reject
+    >   the whole effect or action on a malformed group, never widen it.
+    > - The action no longer needs a marker; the rank still has one for
+    >   the skipped Defense grant (NB-34) and prose. Checked with live
+    >   catalogs in the browser via the entry and preview renderers.
+    > - At launch the addon and bot must evaluate `anyOf` against the
+    >   live weapon (ADR-015 §weapon-predicates). Neither provisional
+    >   sibling contract defines a predicate evaluator yet.
+
+  > ✅ **Completed 2026-12-22.** Divergences from the text above:
+  > the XP and formatter work also settled damage units and weapon
+  > alternatives. Step 4 can consume the compact lines directly.
+
+- **Step 4 — Traits picker (view mode).**
   `trait-list.mjs` becomes a real
   editor on `createCatalogCache(api.getTraits)`: vacant card opens
   `openCatalogDialog` with all traits minus learned ids (decision 13),
@@ -1669,7 +1687,7 @@ empty list is fine — state it explicitly.
     `done/catalog-picker-styling-plan.md`)_
 - [x] Step 2½ — Existing-character XP transition (decision gate)
   _(2026-12-19)_
-- [ ] Step 3 — XP model + compact formatter
+- [x] Step 3 — XP model + compact formatter _(2026-12-22)_
   - [x] Step 3a — Server ceiling + ledger docs _(2026-12-19)_
   - [x] Step 3b — `xp.mjs` _(2026-12-19)_
   - [x] Step 3c — Compact trait formatter _(2026-12-22)_
@@ -1678,7 +1696,7 @@ empty list is fine — state it explicitly.
     - [x] Step 3c-iii — Action lines _(2026-12-22)_
     - [x] Step 3c-iv — Meta lines and assembly _(2026-12-22)_
   - [x] Step 3d — Damage and armor units _(2026-12-22; after 3c-i, before 3c-ii)_
-  - [ ] Step 3e — Weapon predicate alternatives (NB-79; gates step 4)
+  - [x] Step 3e — Weapon predicate alternatives (NB-79) _(2026-12-22)_
 - [ ] Step 4 — Traits picker (view mode)
 - [ ] Step 5 — Talents picker (view mode)
 - [ ] Step 6 — Creation mode (shared staged draft)

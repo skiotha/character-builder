@@ -148,11 +148,16 @@ export type EffectTarget =
   | { kind: "magicAttribute" }
   | { kind: "initiativeAttribute" };
 
-export type WeaponPredicate =
-  | { kind: "any" }
+export type WeaponPredicateLeaf =
   | { kind: "type"; values: string[] }
   | { kind: "quality"; values: string[] }
   | { kind: "id"; values: string[] };
+
+// AND across entries; OR within values or one flat group (ES §per-slot-fanout).
+export type WeaponPredicate =
+  | { kind: "any" }
+  | WeaponPredicateLeaf
+  | { kind: "anyOf"; predicates: [WeaponPredicateLeaf, WeaponPredicateLeaf, ...WeaponPredicateLeaf[]] };
 
 // `ArmorCondition` is the character-level gate for an effect (ADR-015 §3f).
 // Distinct from `WeaponPredicate`/`appliesTo`, which narrows per-slot
@@ -279,7 +284,7 @@ export interface Action {
    * Per-slot narrowing for actions scoped to carried weapons (ADR-014
    * §inheritance-fields). When present on a manual / triggered action,
    * the action only fires for slots whose weapon matches every
-   * predicate (AND-list; OR within `values[]`). Declarative — the
+   * predicate (AND-list; OR within `values[]` or `anyOf`). Declarative — the
    * engine carries it verbatim; sibling apps resolve it against the
    * live carried weapon at play time.
    */

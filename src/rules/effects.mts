@@ -38,6 +38,7 @@ import type {
   ResolvedEffect,
   TriggerKind,
   WeaponPredicate,
+  WeaponPredicateLeaf,
 } from "#rpg-types";
 import type { Registry } from "./registry-types.mts";
 
@@ -78,8 +79,6 @@ const KNOWN_TARGET_KINDS = new Set<string>([
   "magicAttribute",
   "initiativeAttribute",
 ]);
-
-const KNOWN_PREDICATE_KINDS = new Set<string>(["any", "type", "quality", "id"]);
 
 const KNOWN_CONDITION_KINDS = new Set<string>([
   "armorQuality",
@@ -163,7 +162,8 @@ export function normalizeRawEffect(
       return null;
     }
     const predicates = parseAppliesTo(raw.appliesTo, effectSource);
-    if (predicates && predicates.length > 0) {
+    if (!predicates) return null;
+    if (predicates.length > 0) {
       result.appliesTo = predicates;
     }
   }
@@ -875,6 +875,28 @@ function parseCondition(
   return out;
 }
 
+function parseWeaponLeaf(entry: unknown): WeaponPredicateLeaf | null {
+  if (!isPlainObject(entry)) return null;
+  const { kind, values } = entry;
+  if (kind !== "type" && kind !== "quality" && kind !== "id") return null;
+  if (!Array.isArray(values) || !values.every((v) => typeof v === "string")) return null;
+  return { kind, values };
+}
+
+/** Never salvage part of an OR group or drop it from the surrounding AND list. */
+function parseWeaponGroup(entry: Record<string, unknown>): WeaponPredicate | null {
+  if (!Array.isArray(entry.predicates) || "values" in entry) return null;
+  const leaves: WeaponPredicateLeaf[] = [];
+  for (const raw of entry.predicates) {
+    const leaf = parseWeaponLeaf(raw);
+    if (!leaf || !leaf.values.length || leaf.values.some((v) => !v.trim())) return null;
+    leaves.push(leaf);
+  }
+  const [first, second, ...rest] = leaves;
+  if (!first || !second) return null;
+  return { kind: "anyOf", predicates: [first, second, ...rest] };
+}
+
 function parseAppliesTo(
   value: unknown,
   source: string,
@@ -891,25 +913,29 @@ function parseAppliesTo(
       );
       continue;
     }
-    const kind = (entry as { kind?: unknown }).kind;
-    if (typeof kind !== "string" || !KNOWN_PREDICATE_KINDS.has(kind)) {
-      console.warn(
-        `[effects] Skipping appliesTo entry with unknown kind ${JSON.stringify(kind)} (source=${source}).`,
-      );
-      continue;
-    }
-    if (kind === "any") {
+    if (entry.kind === "any") {
       out.push({ kind: "any" });
       continue;
     }
-    const values = (entry as { values?: unknown }).values;
-    if (!Array.isArray(values) || !values.every((v) => typeof v === "string")) {
+    if (entry.kind === "anyOf") {
+      const group = parseWeaponGroup(entry);
+      if (!group) {
+        console.warn(
+          `[effects] Rejecting invalid appliesTo anyOf: expected at least two type, quality or id predicates with non-empty values (source=${source}).`,
+        );
+        return null;
+      }
+      out.push(group);
+      continue;
+    }
+    const leaf = parseWeaponLeaf(entry);
+    if (!leaf) {
       console.warn(
-        `[effects] Skipping appliesTo entry without string values[] (source=${source}).`,
+        `[effects] Skipping invalid appliesTo entry with kind ${JSON.stringify(entry.kind)} (source=${source}).`,
       );
       continue;
     }
-    out.push({ kind: kind as "type" | "quality" | "id", values });
+    out.push(leaf);
   }
   return out;
 }

@@ -19,13 +19,6 @@
 
 ## MEDIUM — Address During Engine Work
 
-### NB-79. Off-Hand Strike needs OR across weapon predicate kinds
-- **Where:** `reference/abilities.{en,ru}.json`, `double-strike.novice.specialAttacks` (`double-strike-off-hand-strike`); `WeaponPredicate` and `Action.appliesTo` in `src/rpg-types.mts`, `matchesPredicates` in `src/rules/applicator.mts`. See ES §per-slot-fanout and ES §actions-declarative.
-- **Decision (2026-12-22):** the novice attack accepts a weapon with the `short` quality **or** a weapon of type `light`. Both descriptions say OR. Two predicate entries mean AND; `values[]` can express alternatives only within one kind. The action passes through to consumers verbatim; the builder does not execute it.
-- **Evidence:** applying the matcher to the action's predicates and the real weapons accepts Stiletto (both) but rejects Battle Fan, Battle Heels, War Claws and Natural Weapon (short only). All current light weapons are also short. A formatter following the data would contradict the prose.
-- **Resolution:** support alternatives across kinds without changing existing AND lists; update both locales, validation, consumers and predicate wording together. Cover short-only, light-only, both and neither. Do not special-case the action in the formatter. The separate Defense effect is covered by NB-34.
-- **Status:** ⚠️ Open — blocks step 4 of the catalog picker plan. Until then, the formatter withholds mixed-kind restrictions and marks the description. Filed 2026-12-22.
-
 ### NB-75. Flags have no registry, and nothing checks catalog flag names
 - **Where:** `src/rpg-types.mts` (`EffectFlag` union, 26 ids), `src/rules/effects.mts` (`parseTarget` `case "flag"`: `name: name as never`), `reference/abilities.{en,ru}.json`, `reference/spells.{en,ru}.json`, `reference/boons.{en,ru}.json`.
 - **Impact:** A flag has an id and nothing else: no display name, no description, no home for localized text. The union is a compile-time type only; the parser casts any non-empty string, and no lint ties the flag names used in the catalogs to the union, so a typo in a catalog flag compiles, loads and reaches siblings as a flag nobody knows. Today 22 flag names appear in ability effects (23 with spells) and 3 union members are unused (`poisonResistance`, `knowledge:world:geography`, `knowledge:world:underworld`). The picker formatter falls back to each effect's own `description` as the flag's label (decided 2026-12-22), which is why the gap is not blocking.

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import { loadRegistry } from "../../src/rules/registry.mts";
 import { recalculate } from "../../src/rules/derived.mts";
+import { matchesPredicates } from "../../src/rules/applicator.mts";
 import {
   deserializeAction,
   deserializeEffect,
@@ -138,6 +139,26 @@ describe("real catalog effects through recalculate", () => {
       },
     });
   }
+
+  it("passes novice Off-Hand Strike through for short or light weapons (NB-79)", async () => {
+    const registry = await loadRegistry();
+    const char = armed(registry, "halberd");
+    char.traits = [{ id: "double-strike", tier: "novice", source: "ability" }];
+    const action = recalculate(char, registry).specialAttacks.find(
+      (a) => a.id === "double-strike-off-hand-strike",
+    )!;
+    assert.deepEqual(action.appliesTo, [{ kind: "anyOf", predicates: [
+      { kind: "quality", values: ["short"] },
+      { kind: "type", values: ["light"] },
+    ] }]);
+    const stiletto = registry.lookupWeapon("stiletto")!;
+    for (const id of ["battle_fan", "heels", "war_claws", "natural_weapon"]) {
+      assert.ok(matchesPredicates(registry.lookupWeapon(id)!, action.appliesTo), id);
+    }
+    assert.ok(matchesPredicates({ ...stiletto, qualities: [] }, action.appliesTo));
+    assert.ok(matchesPredicates(stiletto, action.appliesTo));
+    assert.equal(matchesPredicates(registry.lookupWeapon("halberd")!, action.appliesTo), false);
+  });
 
   it("Beast Sense grows each die cumulatively without changing flat quality modifiers", async () => {
     const registry = await loadRegistry();

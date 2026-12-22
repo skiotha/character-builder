@@ -405,7 +405,7 @@ export function pickerMetadataGaps(
 /**
  * Placement rules for the `appliesTo` of one effect or action (reference-
  * authoring §10). It must be an array of predicate objects
- * (`{ kind, values? }`); a bare string such as `"any"` is skipped by the
+ * (including flat `anyOf` groups); a bare string such as `"any"` is skipped by the
  * parser with a warning (NB-69). A `secondary` effect may carry a real
  * weapon predicate — the engine skips such an effect and the predicate
  * rides to sibling apps as documentary data (NB-34, ES
@@ -537,7 +537,11 @@ describe("reference-lint", () => {
         // predicate, and whether every such predicate resolves to a live
         // weapon is an RPG-authoring question rather than an engine
         // invariant (the former audit did not gate on it either).
-        for (const raw of asArray(appliesTo)) {
+        const leaves = asArray(appliesTo).flatMap((raw) => {
+          const entry = asRecord(raw);
+          return entry.kind === "anyOf" ? asArray(entry.predicates) : [raw];
+        });
+        for (const raw of leaves) {
           const pred = asRecord(raw);
           if (pred.kind !== "quality") continue;
           for (const v of asArray(pred.values)) {

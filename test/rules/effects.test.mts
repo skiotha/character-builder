@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 
 import {
   collectAllEffects,
+  deserializeAction,
+  deserializeEffect,
   groupByPhase,
   normalizeRawEffect,
 } from "../../src/rules/effects.mts";
@@ -143,6 +145,33 @@ describe("normalizeRawEffect", () => {
     const resolved = normalizeRawEffect(raw, "test");
     assert.ok(resolved);
     assert.deepEqual(resolved.appliesTo, [{ kind: "type", values: ["sword"] }]);
+  });
+
+  it("rejects a malformed anyOf in full even beside a valid AND entry", (t) => {
+    const warn = t.mock.method(console, "warn", () => {});
+    const light = { kind: "type", values: ["light"] };
+    const short = { kind: "quality", values: ["short"] };
+    for (const predicates of [
+      undefined, "short", [], [light], [light, null], [light, { kind: "any" }],
+      [light, { kind: "anyOf", predicates: [light, short] }],
+      [light, { kind: "subtype", values: ["short"] }],
+      [light, { kind: "quality", values: [] }],
+      [light, { kind: "quality", values: [" "] }],
+      [light, short, { kind: "id", values: [1] }],
+    ]) {
+      const appliesTo = [short, { kind: "anyOf", predicates }];
+      const raw = {
+        target: { kind: "combat", field: "baseDamage" },
+        modifier: { type: "addFlat", value: 2 },
+        appliesTo,
+      };
+      assert.equal(normalizeRawEffect(raw, "manual"), null);
+      assert.match(warn.mock.calls.at(-1)!.arguments[0], /anyOf.*manual/);
+      assert.throws(() => deserializeEffect(raw, "catalog"), /Unparseable effect/);
+      assert.throws(() => deserializeAction({
+        id: "a", name: "A", trigger: "manual", appliesTo,
+      }, "catalog", new Set()), /invalid 'appliesTo'/);
+    }
   });
 
   it("preserves appliesTo on flag targets as documentary metadata", () => {

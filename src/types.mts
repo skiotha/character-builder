@@ -13,6 +13,7 @@ export type {
   EffectFlag,
   EffectPhase,
   ResolvedEffect,
+  WeaponPredicateLeaf,
   WeaponPredicate,
   RawEffect,
   RawEffectModifier,

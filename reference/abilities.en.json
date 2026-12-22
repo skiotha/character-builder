@@ -3066,12 +3066,11 @@
             "isFree": true,
             "appliesTo": [
               {
-                "kind": "quality",
-                "values": ["short"]
-              },
-              {
-                "kind": "type",
-                "values": ["light"]
+                "kind": "anyOf",
+                "predicates": [
+                  { "kind": "quality", "values": ["short"] },
+                  { "kind": "type", "values": ["light"] }
+                ]
               }
             ]
           }

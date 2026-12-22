@@ -187,20 +187,41 @@ describe("compact trait cards", () => {
       ] }, names).conditions, "precise weapons and short weapons");
     });
 
-    it("withholds mixed kinds and incomplete lists without losing free or doubling the marker", async () => {
+    it("shows Off-Hand Strike's alternatives, keeping the separate rank marker (NB-79)", async () => {
       const { names, traits } = await catalog("en");
       const rank = traits.find(({ id }) => id === "double-strike")!.tiers.novice;
       const line = summarizeAction(rank.specialAttacks![0]!, names);
-      assert.equal(line.conditions, "free");
-      assert.equal(line.text, "Off-Hand Strike (free): Make an attack with a short or light off-hand weapon. *");
-      assert.equal(line.marker, "see description");
-      assert.equal(summarizeRank(rank, names).text, line.text);
-      const missing = summarizeAction({
-        id: "strike", name: "Strike", trigger: "manual", description: "Use either weapon.",
-        appliesTo: [{ kind: "id", values: ["heels", "missing"] }],
-      }, names);
-      assert.equal(missing.text, "Strike: Use either weapon. *");
-      assert.equal(missing.marker, "see description");
+      assert.equal(line.conditions, "free; short or light weapons");
+      assert.equal(line.text, "Off-Hand Strike (free; short or light weapons): Make an attack with a short or light off-hand weapon.");
+      assert.equal(line.marker, null);
+      assert.equal(summarizeRank(rank, names).text, `${line.text} *`);
+    });
+
+    it("distinguishes AND from OR and groups alternatives within an AND list", async () => {
+      const { names } = await catalog("en");
+      const action = { id: "strike", name: "Strike", trigger: "manual" };
+      const short = { kind: "quality", values: ["short"] };
+      const light = { kind: "type", values: ["light"] };
+      assert.equal(summarizeAction({ ...action, appliesTo: [short, light] }, names).conditions,
+        "short weapons and light weapons");
+      assert.equal(summarizeAction({ ...action, appliesTo: [
+        { kind: "anyOf", predicates: [short, { kind: "type", values: ["polearm"] }] },
+        { kind: "id", values: ["heels", "battle_fan"] },
+      ] }, names).conditions, "(short weapons or polearms) and (Battle Heels or Battle Fan)");
+    });
+
+    it("withholds the entire weapon phrase for a missing id, even inside anyOf", async () => {
+      const { names } = await catalog("en");
+      const ids = { kind: "id", values: ["heels", "missing"] };
+      const short = { kind: "quality", values: ["short"] };
+      for (const appliesTo of [[ids], [short, { kind: "anyOf", predicates: [short, ids] }]]) {
+        const missing = summarizeAction({
+          id: "strike", name: "Strike", trigger: "manual", description: "Use either weapon.",
+          isFree: true, appliesTo,
+        }, names);
+        assert.equal(missing.text, "Strike (free): Use either weapon. *");
+        assert.equal(missing.marker, "see description");
+      }
       assert.throws(() => names.weapon("missing"), /Unknown weapon: missing/);
     });
 

@@ -1011,8 +1011,9 @@ weapon-scoped modifiers). Document the magnitude in the entry's
 
 ## 10. `WeaponPredicate` — quick reference
 
-`appliesTo` is an **AND-composed** array of predicates. Within a single
-predicate, `values[]` is **OR-composed**.
+`appliesTo` is an **AND-composed** array of predicates on the same weapon.
+Use `values[]` for **OR within a kind**, `anyOf` for **OR across kinds**
+(ADR-015 §weapon-predicates).
 
 ```jsonc
 [
@@ -1021,7 +1022,7 @@ predicate, `values[]` is **OR-composed**.
 ]
 ```
 
-Four kinds:
+Predicate kinds:
 
 | `kind`    | Semantics                                                      |
 | --------- | -------------------------------------------------------------- |
@@ -1029,8 +1030,28 @@ Four kinds:
 | `type`    | Matches if `weapon.type` is in `values[]`.                     |
 | `quality` | Matches if any of `values[]` is in `weapon.qualities[]`.       |
 | `id`      | Matches if `weapon.id` is in `values[]`.                       |
+| `anyOf`   | Matches if at least one entry in `predicates[]` matches.       |
 
-There is **no** `subtype` predicate (ADR-015 §3a).
+Novice Off-Hand Strike uses the first entry below on its own. Adding
+the second would require **(short OR light) AND precise**:
+
+```jsonc
+[
+  { "kind": "anyOf", "predicates": [
+    { "kind": "quality", "values": ["short"] },
+    { "kind": "type", "values": ["light"] }
+  ] },
+  { "kind": "quality", "values": ["precise"] }
+]
+```
+
+Write at least two alternatives in `predicates`, each a `type`, `quality`
+or `id` with a non-empty `values` array of non-blank strings. No nested
+groups, `any` alternatives or group-level `values`. Invalid groups reject
+the entire effect or action, not just the bad alternative. The lint checks
+quality ids inside groups too.
+
+There is **no** `subtype` predicate (ADR-015 §weapon-predicates).
 
 If `appliesTo` is omitted or `[]`, the effect applies to every slot.
 
@@ -1042,14 +1063,15 @@ then **skips the whole effect** whenever the list is non-empty (NB-34, ES
 §conditional-secondary) — it cannot tell a real weapon predicate from an
 always-true `{ kind: "any" }`. So on a `secondary` effect:
 
-- a **weapon-conditional** predicate (`type` / `quality` / `id`) is intentional:
+- a **weapon-conditional** predicate (`type` / `quality` / `id` / `anyOf`) is intentional:
   the effect is not applied, and the predicate rides to sibling apps as
   documentary data;
 - to have the effect **apply**, omit `appliesTo` — never write `{ kind: "any" }`
   (it switches the effect off) or `[]` (redundant); the catalog lint rejects both;
 - to gate it on equipped armor, use `condition` (§10.5).
 
-`appliesTo` entries are predicate **objects**; a bare string such as `"any"` is
+`appliesTo` must be an array, even for a single group. Its entries are
+predicate **objects**; a bare string such as `"any"` in the outer list is
 skipped by the parser with a warning, and the lint rejects it. On `primary`,
 `armorQuality`, `magicAttribute` and `initiativeAttribute` the parser rejects
 the whole effect, which fails the catalog load.
@@ -1225,9 +1247,12 @@ omit on innate / monster attacks that don't depend on what's carried.
 **Action lines.** Supply a short localized `description` for the action
 name's tooltip, including per-use effects. The formatter adds the trigger
 phrase (or the special attack mark), `free` and weapon restrictions, e.g.
-`Feint (free; precise or short weapons): Perform a Feint attack.` Mixed
-predicate kinds (NB-79) or a missing weapon id (NB-81) withhold the whole
-weapon phrase and add `*` rather than suggesting a different restriction.
+`Feint (free; precise or short weapons): Perform a Feint attack.` The
+`anyOf` example in §10 gives `Off-Hand Strike (free; short or light weapons)`
+without the extra `precise` entry. Alternatives inside an AND list are
+parenthesized: `(short or light weapons) and precise weapons`. A missing
+weapon name anywhere (NB-81) withholds the whole weapon phrase and adds `*`
+rather than suggesting a different restriction.
 
 ```jsonc
 {

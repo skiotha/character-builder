@@ -178,16 +178,12 @@ export function summarizeEffect(effect, names) {
   return { text: grant, marker: null, descriptions };
 }
 
-/** Empty means unrestricted; null withholds the entire restriction, never just one alternative. */
-function weaponRestriction(appliesTo, names) {
-  const gates = appliesTo.filter(isWeaponGate);
-  // Mixed kinds can contradict the authored rule (NB-79). Never infer OR.
-  if (gates.some(({ kind }) => kind !== gates[0].kind)) return null;
+function weaponAlternatives(predicates, names) {
   const phrases = [];
-  for (const { kind, values } of gates) {
+  for (const { kind, values } of predicates) {
     switch (kind) {
       case "type":
-        phrases.push(values.map(names.weaponType).join(" or "));
+        phrases.push(...values.map(names.weaponType));
         break;
       case "quality":
         phrases.push(`${values.map(names.quality).join(" or ").toLowerCase()} weapons`);
@@ -199,6 +195,26 @@ function weaponRestriction(appliesTo, names) {
       default:
         throw new RangeError(`Unknown weapon predicate: ${kind}`);
     }
+  }
+  // Share a common noun ("short or light weapons"), never shorten item names.
+  const suffix = " weapons";
+  if (predicates.length > 1 && predicates.every(({ kind }) => kind !== "id") &&
+      phrases.every((phrase) => phrase.endsWith(suffix))) {
+    return phrases.map((phrase) => phrase.slice(0, -suffix.length)).join(" or ") + suffix;
+  }
+  return phrases.join(" or ");
+}
+
+/** Empty means unrestricted; null withholds the entire restriction, never just one alternative. */
+function weaponRestriction(appliesTo, names) {
+  const gates = appliesTo.filter(isWeaponGate);
+  const phrases = [];
+  for (const gate of gates) {
+    const group = gate.kind === "anyOf";
+    const phrase = weaponAlternatives(group ? gate.predicates : [gate], names);
+    if (phrase === null) return null;
+    const needsGrouping = gates.length > 1 && (group || gate.values.length > 1);
+    phrases.push(needsGrouping ? `(${phrase})` : phrase);
   }
   return phrases.join(" and ");
 }

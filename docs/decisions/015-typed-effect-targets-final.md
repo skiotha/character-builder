@@ -53,16 +53,22 @@ type EffectTarget =
 Combat-targeted effects carry an optional `appliesTo: WeaponPredicate[]` field. The predicate kinds are:
 
 ```ts
-type WeaponPredicate =
-  | { kind: "any" }
+type WeaponPredicateLeaf =
   | { kind: "type";    values: string[] }   // e.g. ["polearm", "heavy"]
   | { kind: "quality"; values: string[] }   // e.g. ["ranged"]
   | { kind: "id";      values: string[] };  // e.g. ["halberd", "pike"]
+
+type WeaponPredicate =
+  | { kind: "any" }
+  | WeaponPredicateLeaf
+  | { kind: "anyOf"; predicates: [WeaponPredicateLeaf, WeaponPredicateLeaf, ...WeaponPredicateLeaf[]] };
 ```
 
 `subtype` is **not** a kind — weapons in the reference catalog have no `subtype` field, and `id` + `type` + `quality` cover every authoring case identified in the catalog review.
 
-**Composition is AND.** All predicates in the array must match for the effect to apply to the slot. `appliesTo: undefined` or `[]` defaults to `{ kind: "any" }`. Within a single predicate, `values[]` is OR.
+**Composition is AND.** All entries must match the same weapon. An effect with omitted or empty `appliesTo` matches every weapon, as does `{ kind: "any" }`. Within a leaf, `values[]` is OR.
+
+**Amendment (2026-12-22, NB-79).** An explicit `anyOf` entry matches if at least one of its predicates matches. A flat group of two or more `type` / `quality` / `id` leaves expresses alternatives across kinds without changing existing AND lists or introducing a recursive expression language. `any` would make a group unconditional and is not allowed inside it. Each alternative needs a non-empty list of non-blank strings. Reject a malformed group with its containing effect or action: silently dropping a group would broaden eligibility. Actions carry the same groups unchanged for consumers to evaluate at play time (ADR-014 §inheritance-fields).
 
 Example — Polearm-novice grants `+d2` to polearms:
 
@@ -274,6 +280,7 @@ listed anchor is a breaking change for those citations.
 
 | Anchor | Rule |
 | --- | --- |
+| `§weapon-predicates` | `appliesTo` matches one weapon: AND across entries, OR within `values[]` or a flat `anyOf` group. |
 | `§3` | the eight-kind `EffectTarget` union and per-phase `EffectModifier` shaping (sub-points §3a–§3f). |
 | `§3a` | set-membership convention — `weaponQuality` / `armorQuality` / `flag` use `addFlat` to add, `remove` to remove; numeric value ignored. |
 | `§3e` | `primary` target kind: `addFlat` / `cap` only, runs in its own pre-pipeline phase writing `attributes.primaryEffective`. |

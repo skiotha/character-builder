@@ -102,9 +102,8 @@ function pieceHasAnyQuality(
 
 // ── Weapon predicate matcher ───────────────────────────────────────
 //
-// Multiple predicates AND-compose; `values[]` within a single predicate
-// OR-composes. `undefined` / `[]` / `[{ kind: "any" }]` all mean
-// match-all.
+// AND across entries, OR within `values[]` or `anyOf` (ES §per-slot-fanout).
+// `undefined` / `[]` / `[{ kind: "any" }]` all mean match-all.
 
 export function matchesPredicates(
   weapon: Weapon,
@@ -121,6 +120,8 @@ function matchesOne(weapon: Weapon, predicate: WeaponPredicate): boolean {
   switch (predicate.kind) {
     case "any":
       return true;
+    case "anyOf":
+      return predicate.predicates.some((leaf) => matchesOne(weapon, leaf));
     case "id":
       return predicate.values.includes(weapon.id);
     case "type":
