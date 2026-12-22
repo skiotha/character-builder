@@ -9,16 +9,25 @@
 
 ## Context
 
+> **Amended 2026-12-22:** the two examples below originally named
+> `baseDamage` for `deep_wounds`; the registry has always authored it on
+> `combat.bonusDamage`, so they now say so. That is the right field for a
+> flat amount on the result: `baseDamage` holds the weapon's die faces and
+> `bonusDamage` the flat modifier (ES §dice-conventions). The `fortified`
+> example is the open case: its `+1` is a flat armor amount, but
+> `secondary.armor` is the armor die's faces, so it moves to a new flat
+> `bonusArmor` secondary (NB-71).
+
 Most weapon and armor qualities in the Nagara catalog map to a small fixed effect:
 `fortified` adds `+1` to the wearer's `secondary.armor`; `deep_wounds` adds `+1` to a
-weapon's `baseDamage`; `flexible` toggles a flag; and so on. As the engine's per-slot
+weapon's `bonusDamage`; `flexible` toggles a flag; and so on. As the engine's per-slot
 fanout crystallized and ADR-015 locked the effect vocabulary, two authoring
 problems became unavoidable:
 
 1. **Boilerplate duplication.** With no registry, the only place to encode each
    quality's mechanical effect would be the per-item `effects[]` array. Every weapon
    that carries `deep_wounds` would copy the same `{ target: { kind: "combat",
-   field: "baseDamage" }, modifier: { type: "addFlat", value: 1 } }` block, and that
+   field: "bonusDamage" }, modifier: { type: "addFlat", value: 1 } }` block, and that
    block would also need re-translating into `<topic>.ru.json`. The reference catalog
    already has dozens of weapons and a comparable set of armor; the bulk
    authoring pass would multiply this by every new entry.

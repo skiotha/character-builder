@@ -59,8 +59,9 @@ when the designer changes the loop.*
   strengths, protect weaknesses.
 - **Combat.** An attack is a d20 check against the attacking slot's
   `attackAttribute`; the defender's `defense` is the value an opponent must
-  overcome to land a hit. Damage on a hit is the weapon's damage plus
-  accumulated bonus damage; damage past the `painThreshold` inflicts
+  overcome to land a hit. Damage on a hit is the weapon's damage die, grown
+  or lowered by effects, plus any extra dice and flat amounts (ES
+  §dice-conventions); damage past the `painThreshold` inflicts
   penalties. Initiative rolls use `initiativeAttribute`; spell power rolls
   use `magicAttribute`.
 - **Corruption.** Learning and casting spells accrues corruption.
@@ -350,6 +351,60 @@ when the designer changes the loop.*
   `appliesTo` = itself, so they never bleed across slots.
 - **Where.** `deriveCombatSlots` in `src/rules/derived.mts`;
   ADR-014, ADR-015 §placement-table.
+
+### ES §dice-conventions — damage and armor are dice, changed four ways
+
+- **Rule.** A weapon's damage and an armor piece's protection are each a
+  **die** fixed by the item's type (a spear is d8, body armor d4, d6 or
+  d8). Rules text changes them in four distinct ways, and players read
+  them as distinct:
+  1. **Flat on the result** — a number added after the roll (5 becomes 6).
+     Rare in damage: the `deep_wounds` (+1) and `blunt` (−2) qualities are
+     the known cases; `fortified` ("+1 modifier to all Armor checks") reads
+     the same way.
+  2. **Die growth** — the die itself changes (d8 becomes d10); this is the
+     common ability effect, and growth from several sources is cumulative
+     and additive in faces (d6 +d4 +d2 = d12; d8 +d4 +d2 = d14). Weapon
+     dice are fixed per type, so "becomes d10" in prose is an example and
+     the rule is the increment ("+d2 with long weapons"). A lowered die
+     (`axe-patterns`, d8 becomes d6) is growth with a negative step.
+  3. **Extra die** — another die is rolled and added (roll d6, then d4,
+     sum). It is not growth: d12 can roll 1 where d6 + d4 + d2 cannot roll
+     below 3, and each die meets armor on its own, so one large die favors
+     armored targets and several small dice favor unarmored ones. In the
+     catalog extra dice are special attacks only (`damageBonus`, e.g.
+     Backstab's `+d4`); no passive effect adds one.
+  4. **Swapped die** — one die replaces another (special attacks). An
+     action's own `damage` is its die (ES §actions-declarative).
+
+  Armor is a die and follows the same conventions. **Authoring marks the
+  kind in the prose:** `+dN` is growth by N faces, a bare `+N` is flat.
+  Each effect must say plainly which one it is — the player chooses a build
+  by it. Procedures that change *how* dice are rolled (`massive`: roll
+  twice, keep the higher; `blessed` and `flaming`: conditional dice) are
+  Tier C (ES §tier-abc).
+- **Engine.** **Fields hold the units; the catalog does not follow yet.**
+  A slot's `baseDamage` starts as the weapon's die faces, so growth is an
+  `addFlat` on it (d8 +2 = d10, faces add across sources); `bonusDamage`
+  starts at 0 and is the flat amount on the result. `secondary.armor`
+  starts as the body piece's die faces and already behaves as growth.
+  Nothing in the engine or the types says so, and the catalog breaks the
+  convention: no trait effect targets `baseDamage`, all 18 growth effects
+  sit on `bonusDamage` (NB-72), and `armor` has no flat field, so
+  `fortified`'s flat +1 is added to the die as a face (NB-71). Growth
+  of an action's own die (the composite reaction) has no field (NB-73), and
+  quality-level reactions are not engine objects (NB-77).
+- **Agreed direction.** Keep the two damage fields, retarget the growth
+  effects to `baseDamage`, add `bonusArmor` as the flat armor amount
+  (`armor` stays the die; renaming it to `baseArmor` is deferred, NB-78),
+  and keep the composite adept's growth prose-only until quality reactions
+  become real reactions (NB-77), all in step 3d of
+  [catalog-picker-dialog-plan.md](../.github/plans/catalog-picker-dialog-plan.md).
+  Until then derived display lines for these effects are described, never
+  computed from the number.
+- **Where.** `buildSlot` / `applySlotPhases` in `src/rules/derived.mts`;
+  gaps **NB-71**, **NB-72**, **NB-73**, **NB-74** (deferred), **NB-76**,
+  **NB-77** (deferred), **NB-78** (deferred).
 
 ---
 

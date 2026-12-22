@@ -14,7 +14,9 @@ decisions"); step 2b done 2026-10-25. The dialog's visual design ran in
 (2026-11-15 – 2026-12-19); step 2 done 2026-12-19. Step-2½ decisions
 recorded 2026-12-19 (see "Step-2½ decisions"); step 2½ done 2026-12-19.
 Step-3 decisions recorded 2026-12-19 (see "Step-3 decisions"); step 3 is
-split into 3a / 3b / 3c (S3-6) and is still open. Blocks
+split into 3a / 3b / 3c (S3-6) and is still open. Step-3c decisions
+recorded 2026-12-22 (see "Step-3c decisions"): 3c splits into 3c-i – 3c-iv
+and a units step 3d joins it. Blocks
 [`phase6-chunkI-plan.md`](./phase6-chunkI-plan.md) step 3, which is now a
 pointer here.
 **Owner:** user (design authority + catalog authoring) + agent
@@ -642,6 +644,9 @@ Step 3a's browser check later filed `NB-68` (creation-form error surfacing).
   refund; open item D (un-staging a talent) is still answered in step 6,
   but it can no longer be a ledger question.
 - **S3-4. Formatter stacking: merge when lossless** (follow-up 5).
+  _Amended 2026-12-22 (S3c-1): the compact card shows each rank's own
+  effects; the merge below stays a helper for a preview that wants
+  totals._
   `traitCardLines(entry, tier)` reads **catalog grants**, not resolved
   character output (follow-up 7 owns that). It collects the effects of
   every tier up to `tier` (ES §tier-stacking), sums same-target `addFlat`
@@ -664,7 +669,9 @@ Step 3a's browser check later filed `NB-68` (creation-form error surfacing).
   (ADR-003) plus the S2-5 re-check. `docs/roadmap.md` Phase 8 carries the
   same item; step 7 reconciles every NB entry (fixed, denied, re-deferred
   or given a roadmap home).
-- **S3-6. One plan, three sub-steps.** Step 3 stays in this plan — its
+- **S3-6. One plan, three sub-steps.** _Amended 2026-12-22 (S3c-10): 3c
+  split into 3c-i – 3c-iv and a units step 3d was added, still in this
+  plan._ Step 3 stays in this plan — its
   decisions are settled (S2½, S3-1 – S3-5) and a second plan would
   duplicate them and add another sweep list. It is split into 3a (server
   ceiling + ledger docs), 3b (`xp.mjs`) and 3c (`trait-format.mjs`), run in
@@ -687,6 +694,139 @@ findings or changed expectations overtook):
 | `public/api.mjs` `patchCharacter` documents `{ field, value }` only | The server also accepts `operation` | Tracked as NB-62; documented when that is addressed |
 | ES §tier-stacking: cancellation cases are "re-tiered as narrative"; `reference-authoring.md` §0.3: undo a lower-tier effect with a negative `addFlat` / `remove` | The wording disagrees; no catalog entry cancels across tiers today | Reconcile in step 3, in the same commit as `ES §xp-ledger` |
 | ES "Experience": pricing and spending "happen at the table" | The picker does client-side pricing with a server ceiling (S2½-2) | Already scheduled with `ES §xp-ledger` in step 3 |
+
+## Step-3c decisions (2026-12-22, with the user)
+
+Settled in the design discussion that opened step 3c, after the design
+rounds (D15 – D29 of
+[`catalog-picker-design-plan.md`](./done/catalog-picker-design-plan.md))
+had already fixed what the compact card shows. The pre-design 3c outline
+is rewritten (see step 3c below). Gaps found on the way are filed as
+`NB-71` – `NB-76`; the drifts are in the table at the end of this section.
+
+- **S3c-1. A rank row shows the rank's own effects, not running totals**
+  (D22). The S3-4 cumulative merge stays a helper the preview may use if
+  it ever wants totals; the compact card does not.
+- **S3c-2. Derive a line only when the data alone determines the text.**
+  When it does not, the row shows a marker and the Term tooltip (D17)
+  carries the effect's own `description`. The marker is `*` for now,
+  standing in for an SVG the user will draw; its accessible name is
+  "conditional" (or "see description" where a line is withheld).
+  A trailing marker can fall under the two-line clamp (D22), which is
+  acceptable because the tooltip holds the full text. **Figma follow-up:**
+  the compact rank needs the marker drawn.
+- **S3c-3. Fallback chain for a rank with no mechanized output:** authored
+  `summary` (S0-3), else the rank `description`. The literal
+  `[placeholder]` counts as absent and is never printed. The catalog-wide
+  test reports the fallback ranks as a shrinking todo count, not a
+  failure.
+- **S3c-4. Display names.** Names inside lines come from the catalogs and
+  the vocabulary (S3c-5); trait headings follow D22 (the `Prefix:` is cut:
+  16 names, 8 "Exceptional Attribute: X" and 8 "Mystical Tradition: X",
+  each cut name equal to its attribute word). Other long names are cut
+  **if and when** a layout needs it, and ellipsis (D28) stays until it
+  looks bad: "Naval Warfare and Artillery" → "Naval Warfare". An authored
+  cut lives in an **optional localized `shortName`** on the entry, read by
+  compact cards only (decided 2026-12-22); the full `name` stays
+  everywhere else.
+- **S3c-5. A vocabulary catalog, `reference/vocabulary.{en,ru}.json`.**
+  Entries `{ id, kind, name, abbr? }` for the primary and secondary
+  attributes, weapon types and trigger phrases (the word "terms" is
+  avoided: it clashes with the D17 Term tooltip). Weapon and armor names
+  stay in their own catalogs; qualities come through a `getQualities()`
+  the step-4 resolver adds. The locale-drift lint allow-lists `abbr`. A
+  missing Russian `abbr` falls back to the English one and a lint `todo`
+  lists the gap; nothing is visible in Russian today (`CATALOG_LOCALE =
+  "en"`). Russian forms are `TODO(vocabulary-ru)` unless a visual decision
+  depends on the strings.
+- **S3c-6. Attribute abbreviations (agreed).** Primaries: `accurate` Acc,
+  `cunning` Cun, `discreet` Dis, `appealing` App, `quick` Qck, `resolute`
+  Res, `vigilant` Vig, `strong` Str. Secondaries (confirmed 2026-12-22):
+  `toughness` Tgh, `defense` Def, `armor` Arm, `painThreshold` PTh,
+  `corruptionThreshold` CTh, `corruptionMax` CMx. They live in the
+  vocabulary catalog, and the authoring guide names the catalog.
+- **S3c-7. Flags.** A flag line uses the effect's own `description` as its
+  label for now. A `reference/flags.{en,ru}.json` registry tied to
+  `EffectFlag` by lint, and possibly a gallery, come later (NB-75).
+- **S3c-8. Damage and armor are dice; the fields already hold the units.**
+  The four conventions are recorded in `ES §dice-conventions`: a flat
+  amount on the result, growth of the die, an extra die, and a swapped
+  die. The user's classification (2026-12-22): `+dN` in prose is growth,
+  a bare `+N` is flat, **extra dice are special attacks only** (`damageBonus`)
+  and swapped dice are special attacks' own `damage`, so **no passive
+  effect adds an extra die**. All 18 trait effects on `bonusDamage` are
+  growth, as are the 4 on `secondary.armor`; growth is cumulative in faces
+  (d6 + d4 + d2 = d12, d8 + d4 + d2 = d14) and `axe-patterns` lowers the
+  die (d8 to d6). So the earlier "a field per unit" shape (a) reduces to:
+  `baseDamage` = die faces, `bonusDamage` = flat on the result (the two
+  fields keep their names), the 17 growth effects that fit move to
+  `baseDamage` (NB-72), and armor gets a flat field, `bonusArmor`, for
+  `fortified`'s +1 (NB-71). `armored-mystic.master` and `berserk.adept`
+  work with any armor. Filed: NB-71 (contract and armor flat), NB-72 (the
+  retarget), NB-73 (an action's die), NB-74 (deferred: no passive extra
+  die exists), NB-76 (roll procedures that stay prose), NB-77 (quality
+  reactions are not engine objects; deferred) and NB-78 (deferred rename of
+  `armor` to `baseArmor`). The work is step 3d. **Settled:** `bonusArmor`,
+  and the composite adept's die growth goes prose-only for now — the
+  quality reaction should become a real reaction that traits rewrite by id
+  (NB-77), later.
+- **S3c-9. Phrase table.** Drafted below; 3c-iii finalizes it, and it
+  moves into the vocabulary catalog.
+- **S3c-10. 3c is split** into 3c-i – 3c-iv, plus the units step 3d (see
+  the steps). Each is its own commit with its own confirmation stop.
+
+### Phrase table (English draft; Russian is `TODO(vocabulary-ru)`)
+
+An action line reads `Name (<phrases joined by "; ">): description`, as D16
+draws it (`Feint (free; precise or short weapons): Perform a Feint
+attack.`). A special attack (`manual`) carries the SA mark instead of a
+trigger phrase.
+
+| Trigger | Phrase | Where it comes from |
+| --- | --- | --- |
+| `manual` | — (the SA mark) | 50 actions |
+| `onAttacked` | when attacked | 14 |
+| `onHit` | after your attack hits | 18 |
+| `onMiss` | after your attack misses | 4 |
+| `onDodged` | after you dodge | 4: an enemy misses you, or your Defense check succeeds |
+| `onAllyAttacked` | when an ally is attacked | 6 |
+| `onAdvantage` | with advantage | 2 |
+| `onContact` | when an enemy closes to melee | 1 |
+| `onEnemyMovement` | when an enemy moves | 1 |
+| `onDamaged` | after you take damage | 2 |
+| `onResisted` | when you resist a mental attack | 1: a failed mental attack against you |
+| `onSpellCast` | when a spell is cast | 5 |
+| `onNewDay` | each new day | 1 |
+| `onProne` | when knocked prone | 1 |
+| `onCheck` | on a check | 2: "reroll any failed check", "force reroll any check" |
+| `isFree` | free | 13 |
+
+Predicate wording for `appliesTo` on an action or a line:
+
+| Predicate | Wording |
+| --- | --- |
+| `any` | no text |
+| `type` | the type names below joined by "or", then "weapons" (`heavy or polearm weapons`) |
+| `quality` | the quality names joined by "or", then "weapons" (`precise or short weapons`) |
+| `id` | the weapon names from the weapon catalog, joined by "or" |
+| two entries (only `double-strike` today) | both phrases joined by "and" |
+
+Weapon-type names (`type` values; the vault's synonyms are in brackets):
+`heavy` heavy, `polearm` polearm, `main` one-handed (vault: one-handed),
+`shield` shield, `light` light (the vault says short, which collides with
+the `short` quality; the user chose `light` on 2026-12-22), `natural` natural, `exotic` exotic, `firearm`
+firearm, `bows` bow, `thrown` thrown.
+
+**Step-3c drifts acknowledged and patched:**
+
+| Earlier claim | What is true now | Amendment |
+| --- | --- | --- |
+| Step 3c outline: `traitCardLines(entry, tier)` → `{ equipment, stats, actions }`, `SA · name · trigger`, `+2 Defense (heavy armor)` | D16, D22, D28 and D29 settled the card after the outline was written: one Body-14 line per rank, two-line clamp, tooltip carries the rest | 3c rewritten as 3c-i – 3c-iv |
+| S3-4: the formatter collects every tier up to `tier` and sums | The compact card shows each rank's own effects (S3c-1) | S3-4 amended in place; the merge stays as a helper |
+| S3-6: one plan, three sub-steps (3a – 3c) | 3c carries more than one open design question and the units work | S3-6 amended in place: 3c splits and a units step is added |
+| ADR-016, `done/phase6-chunkF-prereqs-plan.md`: `deep_wounds` adds `+1` to `baseDamage` | The registry authors it on `bonusDamage`, the right field for a flat amount (`baseDamage` is the die) | ADR-016 amended in place (NB-71); the archived plan stays as history |
+| ES "Gameplay loop": damage on a hit is "the weapon's damage plus accumulated bonus damage", one number | Damage and armor are dice with four kinds of change (S3c-8) | Reworded in place; `ES §dice-conventions` added; the authoring guide follows in the units step |
+| Design plan D16: the trigger keys and `appliesTo` need phrases "assigned to parent step 4" | The phrase table is a 3c deliverable (S3c-9) | Pointer left in D16's follow-up when 3c-iii lands |
 
 ## Open items (settle at the step named)
 
@@ -1042,10 +1182,13 @@ revisited during planning of their owning steps, not deferred to close-out.
 - **Step 3 — XP model + compact formatter (pure modules + tests).**
   Requires the step-2½ decision. Draft accounting and the open-dialog
   freshness policy are settled (S3-3, S3-1); use the step-0 formatter
-  metadata decisions (follow-up 5) and the S3-4 stacking rule. Split on
+  metadata decisions (follow-up 5) and the S3c decisions (S3-4's stacking
+  is amended by S3c-1). Split on
   2026-12-19 into three sub-steps (S3-6), run in this order, each its own
   commit and confirmation stop. 3b cites what 3a records; 3c depends on
-  neither but carries the design risk, so it runs last and alone.
+  neither but carries the design risk, so it runs last and alone. On
+  2026-12-22 3c split further into 3c-i – 3c-iv and the units step 3d was
+  added (S3c-10).
   - **Step 3a — Server ceiling + ledger docs.** An `unspent ≤ total`
     validator on the `experience` schema field (S2½-2), fired through the
     cross-field pass at creation and on PATCHes touching `experience.*`
@@ -1125,36 +1268,93 @@ revisited during planning of their owning steps, not deferred to close-out.
     > - `ES §xp-ledger`'s **Where** now names `public/utils/xp.mjs`, as
     >   promised in 3a. Tests: `test/client-xp.test.mts`, 37 cases, including
     >   every S2½ worked case.
-  - **Step 3c — `public/utils/trait-format.mjs`.** `summarizeEffect(effect)`
-    (`+1 Quick`, `Acc → Dis`, `+2 Defense (heavy armor)`, `Flag:
-    fearless`, `Quality: piercing (polearm)`), `summarizeAction(action)`
-    (`SA · name · trigger`), `traitCardLines(entry, tier)` → `{ equipment,
-    stats, actions }` with prose summaries alongside mechanized output as
-    agreed in step 0, stacking per S3-4. Do not implement the unsupported
-    leading-italic check-attribute parser. **Settle with the user before
-    coding** (record as S3c decisions in this plan): where display names
-    come from (the formatter stays pure and takes a caller-supplied `names`
-    resolver for attributes, secondaries and qualities; the client has no
-    qualities fetcher today, and step 4 builds the resolver — schema
-    labels plus a `getQualities()` call); the line format of each of the
-    8 target kinds and 5 modifier types; how `condition` / `appliesTo`
-    render; how a rank with a `summary` but no mechanics (172 of 372
-    ranks) and a rank with mechanics but no `summary` render; the
-    `startingEquipment` line. The 6 bare `"any"` strings found in the
-    2026-12-19 survey were catalog defects, deleted under NB-69 and now
-    rejected by the catalog lint; the formatter still ignores a
-    non-object `appliesTo` entry and treats `{ kind: "any" }` as no
-    condition rather than throwing. The six `secondary` effects that carry
-    real weapon predicates are skipped by the engine (NB-34), so settle
-    whether the formatter renders them as conditional lines or omits them.
-    Test
-    `test/client-trait-format.test.mts`. **Done when:** coverage includes
-    mixed prose / mechanics, cumulative effects (summed `addFlat`, kept
-    `remove` / `setBase`, net-zero drop) and action replacement by id, not
-    just one case per effect / action kind; and a catalog-wide test runs
-    the formatter over every real entry and tier, asserting it never
-    throws, every mechanized effect and action yields a line and no
-    rank renders empty.
+  - **Step 3c — Compact trait formatter, in four sub-steps.** Decisions:
+    S3c-1 – S3c-10 above (the pre-design outline of this step is
+    superseded; see the drift table there). The formatter stays pure
+    (`public/utils/`, no DOM, no fetching): callers pass the entry, the
+    tier and a `names` resolver. Do not implement the unsupported
+    leading-italic check-attribute parser — the Attributes line derives
+    from `check` and `setBase` data (D15). Run in this order, each its own
+    commit and confirmation stop, each ending on green `npm run typecheck`
+    and `npm test`. These are pure modules plus one reference file, so no
+    browser check until step 4 renders them.
+    - **3c-i — Vocabulary and names.** `reference/vocabulary.{en,ru}.json`
+      (S3c-5, S3c-6) with its loader, route and `api.getVocabulary()`;
+      lint (drift allow-list for `abbr`, a todo listing missing Russian
+      abbreviations, every primary / secondary / weapon type / trigger
+      covered); the `names` resolver contract (attribute, secondary,
+      weapon type, quality, weapon, armor, trigger); the compact-name helper
+      (D22 prefix cut, plus the optional `shortName` of S3c-4, which joins
+      the catalog contract in `docs/reference-authoring.md` and the locale
+      drift allow-list); `docs/reference-authoring.md` names the vocabulary
+      catalog. Tests:
+      `test/client-trait-format.test.mts` starts here.
+    - **3c-ii — Effect and rank lines.** `summarizeEffect(effect, names)`
+      for the target kinds and modifier types, under S3c-2 (derive only
+      what the data determines; otherwise the marker), S3c-3 (fallback
+      chain, placeholder skipped) and S3c-7 (flag label from the effect's
+      description). The 14 kind / modifier combinations in the catalog each
+      yield a line or the marker. Settle here whether the six `secondary`
+      effects with real weapon predicates, which the engine skips (NB-34),
+      render as marker lines or are omitted. The formatter ignores a
+      non-object `appliesTo` entry and treats `{ kind: "any" }` as no
+      condition rather than throwing. Damage and armor lines are derived
+      with their units once step 3d has landed (`+dN` for `baseDamage` and
+      `secondary.armor` growth, `+N` for the flat `bonusDamage`).
+    - **3c-iii — Action lines.** `summarizeAction(action, names)` as D16
+      draws it (`Name (conditions): description`, SA / reaction mark), the
+      phrase table finalized and moved into the vocabulary catalog
+      (S3c-9), `isFree`, and weapon-type / quality / id predicate wording.
+    - **3c-iv — Meta lines and assembly.** The Attributes line (`check` ∪
+      `setBase` swap targets, abbreviated; implied Resolute on spells), the
+      Traditions line, the preview's Equipment line from
+      `startingEquipment` through the weapon and armor catalogs (§0.8,
+      S0-4), and `traitCardLines(entry, tier)` assembling the compact
+      card's pieces.
+
+    **Done when** (all four): each sub-step's cases cover mixed prose and
+    mechanics, the marker and fallback paths and a same-id action
+    re-declared at a higher tier, not one case per kind; and a
+    catalog-wide test (3c-ii onward) runs the
+    formatter over every real entry and tier, asserting it never throws,
+    every mechanized effect and action yields a line or the marker, and no
+    rank renders empty — ranks that fall back to the description (S3c-3)
+    are counted as a todo, not failed.
+  - **Step 3d — Damage and armor units.** The catalog, test and docs
+    change that NB-71 – NB-73 call for, per S3c-8 and
+    `ES §dice-conventions`. Little engine work: `baseDamage` and
+    `bonusDamage` already take `addFlat` independently. In order:
+    1. Settled 2026-12-22: a flat armor amount gets a new secondary field,
+       **`bonusArmor`** (mirrors `bonusDamage`; `fortified` moves onto it;
+       the `armor` → `baseArmor` rename is a deferred tidy-up, NB-78), and
+       the composite adept's die growth goes **prose-only** for now — its
+       engine effect is converted to Tier C, and the proper route (quality
+       reactions become real reactions that a trait rewrites by id) waits
+       under NB-77. `bonusArmor` needs the usual secondary touchpoints
+       (type, formula with base 0, `KNOWN_SECONDARY_STATS`, schema, client
+       validation and `rpg.mjs`, fixtures, ES §secondaries, authoring and
+       contract docs).
+    2. Retarget the 17 remaining growth effects from `bonusDamage` to
+       `baseDamage` in both locales (NB-72); `deep_wounds` and `blunt`
+       stay; `fortified` moves to `bonusArmor`.
+    3. Fix the tests whose fixtures use `bonusDamage` as growth
+       (`test/rules/combat.test.mts`), add `recalculate` cases on the real
+       registry (halberd, staff, natural; Beast Sense; Soldier; an armor
+       flat case), and a catalog lint that rejects a `bonusDamage` effect
+       whose prose carries a `dN`.
+    4. Give the fields their units in `ES §dice-conventions`,
+       `reference-authoring.md`, the `CombatSlotField` comment and
+       `docs/data-contracts.md` (provisional), and check the sheet's
+       "Base damage" / "Bonus damage" rows (`weapon-slots.mjs`) still read
+       right, and that the armor display shows `bonusArmor` beside
+       `armor`. The sheet change is user-visible, so verify it in the
+       browser.
+    5. Move NB-71 and NB-72 to `resolved.md`; re-triage NB-73 to
+       ⏸️ Deferred (its remainder is NB-77).
+
+    **Run order (decided 2026-12-22):** 3c-i → 3d → 3c-ii → 3c-iii →
+    3c-iv, so 3c-ii derives the damage and armor lines with units instead
+    of describing them.
 - **Step 4 — Traits picker (view mode).** `trait-list.mjs` becomes a real
   editor on `createCatalogCache(api.getTraits)`: vacant card opens
   `openCatalogDialog` with all traits minus learned ids (decision 13),
@@ -1337,6 +1537,9 @@ empty list is fine — state it explicitly.
   swept with step 0 (the completeness test is now a regular gate).
 - ~~`TODO(catalog-dialog-selection)` × 3 in
   `public/components/catalog-dialog.mjs`~~ — swept with step 2b.
+- Expected from step 3c-i: `TODO(vocabulary-ru)` where the Russian
+  abbreviations and phrases are still English (S3c-5); swept when the user
+  authors the Russian forms.
 - Expected candidates that will **not** belong here: `TODO(trait-recall)`
   at the dialog's spare column (cites the roadmap item, not this plan);
   `TODO(starting-equipment)` at the card line if it cites the acquisition
@@ -1358,7 +1561,12 @@ empty list is fine — state it explicitly.
 - [ ] Step 3 — XP model + compact formatter
   - [x] Step 3a — Server ceiling + ledger docs _(2026-12-19)_
   - [x] Step 3b — `xp.mjs` _(2026-12-19)_
-  - [ ] Step 3c — `trait-format.mjs`
+  - [ ] Step 3c — Compact trait formatter
+    - [ ] Step 3c-i — Vocabulary and names
+    - [ ] Step 3c-ii — Effect and rank lines
+    - [ ] Step 3c-iii — Action lines
+    - [ ] Step 3c-iv — Meta lines and assembly
+  - [ ] Step 3d — Damage and armor units _(runs after 3c-i, before 3c-ii)_
 - [ ] Step 4 — Traits picker (view mode)
 - [ ] Step 5 — Talents picker (view mode)
 - [ ] Step 6 — Creation mode (shared staged draft)
