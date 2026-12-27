@@ -226,19 +226,19 @@ sketches remain provisional where a follow-up changes their assumptions.
   > where each lands (S3-5, same list there):
   > - Full live refresh of cards, ownership and `exclude` (option C) —
   >   NB-67, after the NB-66 containment check; unscheduled until the user
-  >   says ready. _Decided 2026-12-22: the traits plan's 4d builds it if
-  >   4b's measurement allows (S4-12)._
+  >   says ready. _Decided 2026-12-22: the traits plan's 4d-ii builds it if
+  >   4b-ii's measurement allows (S4-12)._
   > - Per-sheet PATCH serialization — NB-65; confirm or deny first, then
   >   built before step 4 enables sheet spending if confirmed.
-  >   _Scheduled 2026-12-22 as the gate of the traits plan's 4a-ii (S4-5)._
+  >   _Scheduled 2026-12-22 as the gate of the traits plan's 4a-ii-a – 4a-ii-b (S4-5)._
   > - Cross-client conflict policy (accepted risk vs. relative updates vs.
   >   an optimistic precondition) — NB-60, NB-61, NB-62, NB-63; the
   >   interim stance is accepted risk (ADR-003) plus the S2-5 save-time
-  >   re-check. _NB-61 confirmed 2026-12-22 and fixed in the traits plan's
-  >   4a-i; the rest of the policy is unchanged._
+  >   re-check. _NB-61 confirmed 2026-12-22 and scheduled in the traits
+  >   plan's 4a-i-b; the rest of the policy is unchanged._
   > - SSE resilience (dead stream, no catch-up) — NB-64; the S2-5
   >   re-check stays the backstop. _Folded 2026-12-22 into the traits
-  >   plan's 4d (S4-9)._
+  >   plan's 4d-i (S4-9)._
 3. **Low — Tradition contract coordination (steps 0 / 1 / 7).** Writable
   ability IDs becoming server-owned tradition keys is a **breaking
   behavior change**, despite retaining `string[]`. Its operational
@@ -282,7 +282,7 @@ sketches remain provisional where a follow-up changes their assumptions.
   focus restoration, stale selection handling, and dropping late
   responses after teardown. Include catalog-load and mutation failure /
   retry behavior, not just pick / Escape success paths.
-  _Step-4 half planned 2026-12-22 in the traits plan's 4b: `signal`
+  _Step-4 half planned 2026-12-22 in the traits plan's 4b-ii: `signal`
   aborted on host teardown, `returnFocus` to the rebuilt "+", late
   responses dropped, failed saves per S4-7._
 7. **Medium — Observable engine verification (step 4).** The actual
@@ -1502,12 +1502,14 @@ revisited during planning of their owning steps, not deferred to close-out.
 - **Step 4 — Traits picker (view mode).** _Split out 2026-12-22_ into
   its own plan,
   [`catalog-picker-traits-plan.md`](./catalog-picker-traits-plan.md),
-  which owns the scope, the decisions (S4-1 – S4-14), the fixtures for
+  which owns the scope, the decisions (S4-1 – S4-18), the fixtures for
   the resolved-output check (review follow-up 7) and the gate. It runs
-  as five sub-steps: 4a-i server write path (NB-61), 4a-ii client write
-  queue (NB-65 as the gate, `getQualities()`), 4b the picker caller
-  (NB-66), 4c the D22 sheet card, 4d live balance (S3-1 / S3-2, NB-67),
-  NB-64, NB-82 and the step gate. The
+  as eleven sub-steps: 4a-i-a – 4a-i-c server write path (NB-85,
+  NB-61 / NB-84, NB-86), 4a-ii-a – 4a-ii-b client freshness and
+  queue (NB-65 as the gate, `getQualities()`), 4b-i – 4b-ii the
+  picker model and caller (NB-66), 4c-i – 4c-ii the D22 sheet card,
+  4d-i public payloads and stream recovery (NB-83, NB-82, NB-64), and
+  4d-ii live balance (S3-1 / S3-2, NB-67) and the step gate. The
   former text of this step, amended by that plan's drift table, and the
   non-blocking Term-markers task moved there; implied Resolute (3c-iv)
   and the entry density (design D29) were already settled.
@@ -1663,7 +1665,7 @@ empty list is fine — state it explicitly.
   - [x] Step 3d — Damage and armor units _(2026-12-22; after 3c-i, before 3c-ii)_
   - [x] Step 3e — Weapon predicate alternatives (NB-79) _(2026-12-22)_
 - [ ] Step 4 — Traits picker (view mode) _(runs in
-  `catalog-picker-traits-plan.md`, sub-steps 4a-i – 4d)_
+  `catalog-picker-traits-plan.md`, sub-steps 4a-i-a – 4d-ii)_
 - [ ] Step 5 — Talents picker (view mode)
 - [ ] Step 6 — Creation mode (shared staged draft)
 - [ ] Step 7 — Close-out

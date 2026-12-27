@@ -21,14 +21,14 @@
 - **Impact (suspected):** the retry branch counts errors only while `readyState === EventSource.CLOSED`, the state in which the browser does **not** retry, and nothing in the module calls `connectCharacterStream` again. A fatal response (non-200, or not `text/event-stream`) would therefore leave the sheet without live updates and without any signal (the `showToast` call is commented out and so is the heartbeat). Drops that leave the state at CONNECTING are retried by the browser, but events missed in the gap are not replayed, so the sheet stays stale until the next update. This matters for the catalog picker: the live balance in an open dialog (picker plan S3-1) rides on SSE, and the save-time re-check is the only backstop.
 - **Confirm / deny by:** Playwright against a dev server with the stream route intercepted to answer 503 once and then pass through — does a second request ever happen, and does the sheet recover? A drop-and-resume case: abort the stream, PATCH from a second browser context, let it resume — does the missed update appear without a reload?
 - **Fix if confirmed:** reconnect explicitly with backoff when the stream closes, refetch the character on every (re)open to close the gap (cheaper than `Last-Event-ID`), and show a "live updates off" state.
-- **Status:** 🔍 Suspected — from reading 2026-12-19 plus EventSource semantics; not reproduced. Confirm / deny and fix scheduled in the traits-picker plan's step 4d (2026-12-22).
+- **Status:** 🔍 Suspected — from reading 2026-12-19 plus EventSource semantics; not reproduced. Confirm / deny and fix scheduled in the traits-picker plan's step 4d-i (2026-12-22).
 
 ### NB-65. Sheet components PATCH independently, with no per-sheet serialization
 - **Where:** `public/components/equipment-list.mjs` `#patch`, `weapon-slots.mjs`, `armor-slot.mjs`, `portrait.mjs`, `public/behaviors/editable.mjs` — each calls `api.patchCharacter` directly with values computed from the component's character, which changes only when the response (or the SSE echo) lands.
 - **Impact (suspected):** two actions fired before the first response is applied compute from the same pre-image; with absolute `set` writes the second PATCH overwrites the first (e.g. two quick weapon removals restoring the first removed one). The picker's XP spends (picker plan steps 4–5) would inherit this unless a queue exists.
 - **Confirm / deny by:** Playwright with `page.route` delaying PATCH responses by about a second; trigger two edits on the same array field in quick succession and compare the persisted state with the intent. Repeat for sheet picker actions in step 4.
 - **Fix if confirmed:** one per-character PATCH queue in `api.mjs` (or controls disabled while a write is in flight), each task reading current state at send time.
-- **Status:** 🔍 Suspected — from reading 2026-12-19; not reproduced. Settled by the traits-picker plan's step 4a-ii, the gate before any sheet spending (2026-12-22).
+- **Status:** 🔍 Suspected — from reading 2026-12-19; not reproduced. Settled by the traits-picker plan's steps 4a-ii-a – 4a-ii-b, the gate before any sheet spending (2026-12-22).
 
 ### NB-68. The creation form reports server validation failures as one generic line at the end of the form
 - **Where:** `public/views/creation-view.mjs` (`handleFormSubmit` catch block, `showErrorMessage`) and `public/api.mjs` `createCharacter`, which attaches `body.details` to the thrown error while the view prints only `error.message`.
@@ -72,7 +72,7 @@
 - **Where:** `public/components/catalog-dialog.mjs` `rerender` / `select` (two cards per selection click); the list items carry no containment (`content-visibility: visible`, `contain: none`).
 - **Impact (suspected):** measured 2026-12-19 in the dev gallery on 125 synthetic cards (the five fixtures ×25, Chromium at 1536 × 674, forced style + layout after the swap): re-rendering 1 card took about 90–140 ms, 2 cards about 100–120 ms, all 125 about 350–650 ms, because layout covers the whole list. With `content-visibility: auto; contain-intrinsic-size: auto 520px` injected: 1 card about 10 ms, 125 cards about 40–65 ms. At the real catalog size a selection click may feel sluggish, and a full live refresh (NB-67) would be costly without the change.
 - **Confirm / deny by:** repeat with the real catalog and real card views during picker plan step 4. If confirmed, apply the containment in the dialog CSS and browser-check find-in-page, scroll anchoring, focus / tab order into skipped cards and the `entryPaint` colour transitions.
-- **Status:** 🔍 Suspected — synthetic measurement only. Re-measured with the real list in the traits-picker plan's step 4b (2026-12-22).
+- **Status:** 🔍 Suspected — synthetic measurement only. Re-measured with the real list in the traits-picker plan's step 4b-ii (2026-12-22).
 
 ## DEFERRED — Track for later, not currently scoped
 
@@ -80,4 +80,4 @@
 - **Where:** `public/components/catalog-dialog.mjs` — the rendered data is frozen at open (S2-5); `select` re-renders the previous and new card only.
 - **Impact:** under the picker plan's step-3 policy (S3-1, option B) the counter, projection, footer status and commit button follow the live balance, but each rank's "N short" mark, entry ownership and the `exclude` list stay as captured at open. A held selection is guarded by `canCommit`; other cards may look affordable or not against an outdated balance until the dialog is reopened.
 - **Fix when scoped:** option C of the picker plan's review follow-up 2 — a refresh that re-renders cards from current state, with live `exclude` / `ownedLevel`, selection invalidation when its entry is learned elsewhere and subscription cleanup. Do the NB-66 containment check first.
-- **Status:** ⏸️ Deferred — decided 2026-12-22: the traits-picker plan's step 4d builds option C directly if step 4b measures a full re-render of the real list at about 100 ms or less; otherwise it stays deferred with those numbers.
+- **Status:** ⏸️ Deferred — decided 2026-12-22: the traits-picker plan's step 4d-ii builds option C directly if step 4b-ii measures a full re-render of the real list at about 100 ms or less; otherwise it stays deferred with those numbers.

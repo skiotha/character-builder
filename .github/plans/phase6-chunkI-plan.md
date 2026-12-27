@@ -134,8 +134,10 @@ _Added 2026-09-16 (with the user), during the step-1 readiness check:_
 13. **No duplicate weapons.** Nothing in the RPG system forbids two copies
     of the same catalog weapon, but it is meaningless for the player, so the
     picker omits catalog entries whose `id` is already present in
-    `equipment.weapons[]`. Client-side only — ADR-003 trusted posture, no
-    server validator.
+    `equipment.weapons[]`. Originally client-side only. **Amended
+    2026-12-27:** the [traits plan](./catalog-picker-traits-plan.md)
+    schedules server enforcement too (NB-86), because queued edits target
+    weapons by id. Revisit instance identity with the inventory model.
 14. **Weapon acquisition model is deferred — step 1 adds straight from the
     catalog as a stopgap.** In the finished app a player equips only from
     their **inventory**, which is populated by (a) creation-time ability
