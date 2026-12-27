@@ -336,7 +336,8 @@ async function handleApi(
       pathParts[1] &&
       pathParts[2] === "stream"
     ) {
-      return handleCharacterStream(req, res, pathParts[1]!);
+      // Awaited so a storage failure reaches the catch below (500).
+      return await handleCharacterStream(req, res, pathParts[1]!);
     }
 
     // GET /api/v1/characters

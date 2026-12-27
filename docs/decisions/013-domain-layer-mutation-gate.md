@@ -55,7 +55,7 @@ The domain layer in `src/models/` is **the** entry point for character mutations
 | --------------------- | ---------------------------------------------------------------------- | --------------------------------------------- |
 | **Handlers** (`src/routes/`) | Request parsing, status codes, response shape, response sanitization, error→HTTP mapping | Persistence, derived recalc, broadcast        |
 | **Domain layer** (`src/models/index.mts`) | Mutation invariants: merge, stamp, recalc derived, broadcast | HTTP concerns, file paths, index maintenance  |
-| **Storage** (`src/models/storage.mts`)    | File I/O, in-memory index, per-character write lock (final read-merge-write only; Concrete change 3) | Domain semantics, transport awareness         |
+| **Storage** (`src/models/storage.mts`)    | File I/O (whole-file publication, read-failure reporting; Concrete change 5), in-memory index, per-character write lock (final read-merge-write only; Concrete change 3) | Domain semantics, transport awareness         |
 
 ### Convention
 
@@ -76,6 +76,7 @@ The domain layer in `src/models/` is **the** entry point for character mutations
 2. **Recalc + broadcast move into the domain layer.** Domain `updateCharacter` calls `recalculateDerivedFields` and `broadcastToCharacter` after persisting. Handlers stop calling them directly.
 3. **Write lock lives in storage.** Per-character `Map<string, Promise>` write lock at the storage layer protects against any future leak of the "no-storage-imports" convention. Same code regardless of where it lives.
 4. **Dependency injection for transport-adjacent dependencies.** The domain layer should not import from `#sse` or `#rules` at module level (layering inversion: models → transport, models → rules engine). Instead, an app-startup factory `createCharacterService({ recalc, broadcast })` wires the dependencies and exports the bound functions. This keeps `models/` free of transport knowledge and makes the domain layer trivially testable with stub injectors.
+5. **Storage publishes whole files and reports read failures** (added 2026-12-27, NB-85). Storage writes each character file and `index.json` to a unique sibling temporary file and renames it over the destination. Readers take no lock, so this is what guarantees they see the old or the new file, never a partial one. A failed publication removes the staged file and keeps the old one. Each file is published on its own; no transaction spans a character file and the index. `getCharacter` returns `null` only when no file exists; any other read or parse failure throws `StorageError`. The domain layer passes it through and handlers map it to a 5xx, so a damaged file is never reported as a deleted character or a bad request. `updateCharacter` stamps `lastModified` with the later of now and the stored stamp + 1 ms, so the stamp increases per character even if the clock steps back. Backup restore still bypasses this path (NB-87).
 
 ### Non-goals
 

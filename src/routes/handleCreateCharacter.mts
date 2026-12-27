@@ -5,7 +5,7 @@ import {
   generateHumanReadableId,
 } from "../lib/utils.mts";
 import { BodyTooLargeError, MAX_JSON_BODY, readBody } from "../lib/body.mts";
-import { createCharacter } from "#models";
+import { StorageError, createCharacter } from "#models";
 import { validateCharacterCreation } from "#models/validation";
 import { validateCatalogRefs } from "#models/reference-validation";
 
@@ -79,6 +79,12 @@ export async function handleCreateCharacter(
     if (error instanceof BodyTooLargeError) {
       res.writeHead(413, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ error: error.message }));
+      return true;
+    }
+
+    if (error instanceof StorageError) {
+      res.writeHead(500, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Internal server error" }));
       return true;
     }
 

@@ -41,13 +41,6 @@
 - **Fix when scoped:** construct the candidate with the stored siblings before merged validation. Persist that same candidate after stamping and recalc, without another merge. Cover both omitted siblings, valid partial updates and a mixed batch.
 - **Status:** ⚠️ Open — reproduced 2026-12-27. Scheduled alongside NB-61 in the traits-picker plan's step 4a-i-b.
 
-### NB-85. GET can report a missing character during a write
-- **Where:** `src/models/storage.mts` `writeCharacterFile` and `_saveCharacterUnlocked` write directly to the live JSON file. Readers do not take the write lock. `getCharacter` maps every read or parse failure to `null`; `src/middleware/characterPermissions.mts` turns that into a 404.
-- **Impact:** a reader can receive a false 404 for a character that was never deleted. The planned SSE catch-up (NB-64) would treat it as final and stop retrying.
-- **Reproduction:** 2026-12-27, isolated `startTestServer`. GET returned 200 before and after 100 successive storage updates to `location` interleaved with 100 HTTP GETs on the same id. During the writes, 94 returned 200 and 6 returned 404. A separate run of 300 GETs grouped with HTTP PATCHes saw no failures; timing is not a deterministic test.
-- **Fix when scoped:** publish complete character files by same-directory temporary write and atomic rename, cleaning up on failure. Map only a missing file (`ENOENT`) to `null`; surface other read and parse errors. Test reads across a controlled publication boundary and a failed replacement.
-- **Status:** ⚠️ Open — reproduced 2026-12-27. Scheduled in the traits-picker plan's step 4a-i-a.
-
 ### NB-86. Duplicate catalog ids can stack learned effects or make weapon selection ambiguous
 - **Where:** `src/models/reference-validation.mts` `checkTraits`, `checkTalents` and `checkWeapons` validate each entry independently. The equipment picker excludes owned ids, but that is a client convention only.
 - **Impact:** repeated learned entries can stack grants. A queued removal or slot assignment by weapon id cannot distinguish two copies. The planned queue must not use a shifting array index as identity either.
@@ -56,6 +49,12 @@
 - **Status:** ⚠️ Open — reproduced for traits and weapons. Scheduled in the traits-picker plan's step 4a-i-c, before the client queue.
 
 ## DEFERRED — Track for later, not currently scoped
+
+### NB-87. Backup restore bypasses the storage write path
+- **Where:** `src/lib/backup.mts` `restoreCharacterBackup` (DM endpoint `POST /api/v1/backups/restore` in `src/app.mts`) copies the snapshot over the live character file with `fs.writeFile`.
+- **Impact:** the write is not published whole, so a concurrent reader can get a 500 for a partial file (NB-85 fixed this for creation and updates only). It takes no write lock, so it can interleave with an update to the same character. It keeps the snapshot's older `lastModified`, so once clients order revisions by that stamp (traits-picker decision S4-16) an open sheet would ignore the restored character. It leaves the index unchanged when the snapshot's name, owner, backup code or deletion state differ, and it notifies no SSE subscriber. Nothing tests it.
+- **Fix when scoped:** restore through the domain layer as a locked whole-character replacement: publish through storage, restamp `lastModified` past the stored stamp, refresh index metadata and broadcast. Reject a snapshot that does not parse instead of writing it live.
+- **Status:** ⏸️ Deferred — confirmed by reading 2026-12-27. Restore is DM-only and unused before launch; fix before backups are relied on.
 
 ### NB-40. `x-forwarded-for` parsing for rate limiter (and any future client-IP logic)
 - **Where:** `src/routes/handleRecover.mts` IP bucket key uses `req.socket.remoteAddress`.

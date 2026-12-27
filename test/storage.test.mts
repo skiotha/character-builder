@@ -65,6 +65,16 @@ async function characterFileExists(id: string): Promise<boolean> {
   }
 }
 
+/** Entries in the characters directory that are not character files. */
+async function strayFiles(): Promise<string[]> {
+  const names = await fs.readdir(path.join(tempDir.dir, "characters"));
+  return names.filter((name) => !name.endsWith(".json"));
+}
+
+function simulatedFsError(code: string): NodeJS.ErrnoException {
+  return Object.assign(new Error(`${code}: simulated`), { code });
+}
+
 // ── Cleanup ───────────────────────────────────────────────────────
 
 after(async () => {
@@ -190,6 +200,28 @@ describe("getCharacter", () => {
     const result = await storage.getCharacter("non-existent-id");
     assert.equal(result, null);
   });
+
+  // NB-85: only a missing file means "no such character".
+  it("throws StorageError when the stored file is not valid JSON", async () => {
+    await fs.writeFile(
+      path.join(tempDir.dir, "characters", "get-torn-01.json"),
+      '{"id": "get-torn-01", "charac',
+    );
+
+    await assert.rejects(
+      () => storage.getCharacter("get-torn-01"),
+      storage.StorageError,
+    );
+  });
+
+  it("throws StorageError when the stored file cannot be read", async () => {
+    await fs.mkdir(path.join(tempDir.dir, "characters", "get-dir-01.json"));
+
+    await assert.rejects(
+      () => storage.getCharacter("get-dir-01"),
+      storage.StorageError,
+    );
+  });
 });
 
 describe("updateCharacter", () => {
@@ -269,6 +301,104 @@ describe("updateCharacter", () => {
       () => storage.updateCharacter("upd-ghost-01", { location: "X" }),
       { message: "Character not found" },
     );
+  });
+
+  it("keeps lastModified increasing when the clock steps back", async (t) => {
+    const id = "upd-clock-01";
+    const stored = "2030-01-01T00:00:00.000Z";
+    t.mock.timers.enable({ apis: ["Date"], now: Date.parse(stored) });
+    await storage.saveCharacter(makeCharacter({ id, lastModified: stored }));
+
+    t.mock.timers.setTime(Date.parse("2029-12-31T23:00:00.000Z"));
+    const first = await storage.updateCharacter(id, { location: "A" });
+    const second = await storage.updateCharacter(id, { location: "B" });
+
+    assert.equal(first.lastModified, "2030-01-01T00:00:00.001Z");
+    assert.equal(second.lastModified, "2030-01-01T00:00:00.002Z");
+  });
+});
+
+describe("character file publication (NB-85)", () => {
+  it("a failed replacement keeps the stored character and leaves no staged file", async (t) => {
+    const id = "pub-fail-01";
+    await storage.saveCharacter(makeCharacter({ id, location: "Kept" }));
+    const before = await readCharacterFile(id);
+    t.mock.method(fs, "rename", async () => {
+      throw simulatedFsError("EIO");
+    });
+
+    await assert.rejects(
+      () => storage.updateCharacter(id, { location: "Lost" }),
+      storage.StorageError,
+    );
+
+    assert.deepEqual(await readCharacterFile(id), before);
+    assert.deepEqual(await strayFiles(), []);
+  });
+
+  it("a staging write that fails part-way leaves no staged file", async (t) => {
+    const id = "pub-fail-02";
+    await storage.saveCharacter(makeCharacter({ id, location: "Kept" }));
+    const before = await readCharacterFile(id);
+    const realWriteFile = fs.writeFile;
+    t.mock.method(
+      fs,
+      "writeFile",
+      async (...args: Parameters<typeof fs.writeFile>) => {
+        const [file, data, options] = args;
+        await realWriteFile(file, String(data).slice(0, 20), options);
+        throw simulatedFsError("ENOSPC");
+      },
+    );
+
+    await assert.rejects(
+      () => storage.updateCharacter(id, { location: "Lost" }),
+      storage.StorageError,
+    );
+
+    assert.deepEqual(await readCharacterFile(id), before);
+    assert.deepEqual(await strayFiles(), []);
+  });
+
+  // Windows refuses to replace a file another handle has open; Linux
+  // replaces it at once. Either way the update must land.
+  it("replaces a file a reader is holding open", async () => {
+    const id = "pub-open-01";
+    await storage.saveCharacter(makeCharacter({ id, location: "Old" }));
+    const reader = await fs.open(
+      path.join(tempDir.dir, "characters", `${id}.json`),
+      "r",
+    );
+
+    const updating = storage.updateCharacter(id, { location: "New" });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    await reader.close();
+    await updating;
+
+    assert.equal((await readCharacterFile(id)).location, "New");
+    assert.deepEqual(await strayFiles(), []);
+  });
+
+  it("a failed creation leaves no character file, staged file or index entry", async (t) => {
+    const id = "pub-fail-03";
+    t.mock.method(fs, "rename", async () => {
+      throw simulatedFsError("EIO");
+    });
+
+    await assert.rejects(
+      () => storage.saveCharacter(makeCharacter({ id })),
+      storage.StorageError,
+    );
+    t.mock.restoreAll();
+
+    assert.equal(await characterFileExists(id), false);
+    assert.deepEqual(await strayFiles(), []);
+    // The next save persists the in-memory index; the failed id must not
+    // ride along with it.
+    await storage.saveCharacter(makeCharacter({ id: "pub-ok-03" }));
+    const index = await readIndex();
+    assert.equal((index.byId as Record<string, unknown>)[id], undefined);
+    assert.ok(!(index.all as string[]).includes(id));
   });
 });
 

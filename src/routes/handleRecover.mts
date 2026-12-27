@@ -95,6 +95,10 @@ export async function handleRecover(
     if (error instanceof BodyTooLargeError) {
       res.writeHead(413);
       res.end(JSON.stringify({ error: error.message }));
+    } else if (error instanceof nagara.StorageError) {
+      console.error("Recover error:", error);
+      res.writeHead(500);
+      res.end(JSON.stringify({ error: "Internal server error" }));
     } else {
       res.writeHead(400);
       res.end(JSON.stringify({ error: (error as Error).message }));

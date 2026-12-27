@@ -3,7 +3,8 @@
 **Status:** active (2026-12-22). Split out of step 4 of
 [`catalog-picker-dialog-plan.md`](./catalog-picker-dialog-plan.md) at the
 step-4 readiness review; decisions S4-1 – S4-18 below, amended again
-2026-12-27 after checking the write path. Sub-step 4a-i-a is next.
+2026-12-27 after checking the write path. Sub-step 4a-i-a is done;
+4a-i-b is next.
 **Owner:** user (design authority, reviews every sub-step in the browser,
 commits) + agent (implementation, browser checks)
 **Session note:** sessions start cold. This file is the hand-off for
@@ -372,6 +373,26 @@ a column names an item.
   - With a mocked clock that steps back, `lastModified` still increases.
   - Repeated concurrent reads stay 200 as a smoke check.
   - NB-85 moves to `resolved.md`. Typecheck and tests green.
+
+  > ✅ **Completed 2026-12-27.** Divergences from the text above:
+  > - **`index.json` uses the same writer.** One publisher serves both
+  >   file kinds, and creation now publishes the character before
+  >   touching the index, so a failed creation leaves no index entry.
+  > - **Windows rename retry.** The read smoke test exposed `EPERM`:
+  >   Windows refuses to replace a file a reader holds open. The rename
+  >   retries briefly on `EPERM` / `EACCES` / `EBUSY` on Windows only.
+  >   Linux (production) renames once.
+  > - **One error type for read and write failures.** `StorageError`
+  >   is exported through `#models`. Besides GET and PATCH, creation
+  >   and recover also answer it with 500 and a generic body. The
+  >   stream route in `app.mts` is now awaited: before, a read failure
+  >   there escaped the API catch and left the request unanswered.
+  > - **Backup restore is not covered.** It still copies snapshots
+  >   over live files, unlocked and with the old stamp; recorded as
+  >   NB-87 (deferred) at the user's choice, not fixed here.
+  > - **Only `ENOENT` reads as missing.** On Linux an id too long to be
+  >   a file name (`ENAMETOOLONG`) therefore answers 500, not 404.
+  >   Real ids are UUIDs; Windows reports such ids as `ENOENT`.
 
 - **4a-i-b — Locked character mutations.** Decisions S4-5, S4-9,
   S4-15. Tests only; no browser check.
@@ -802,7 +823,7 @@ column (it cites the roadmap item).
 
 ## Progress
 
-- [ ] 4a-i-a — Character files and stamps: NB-85
+- [x] 4a-i-a — Character files and stamps: NB-85
 - [ ] 4a-i-b — Locked character mutations: NB-61, NB-84, portrait upload
 - [ ] 4a-i-c — Catalog-id uniqueness: NB-86
 - [ ] 4a-ii-a — Client freshness and queue core: NB-65 gate,

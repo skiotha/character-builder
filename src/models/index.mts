@@ -180,6 +180,10 @@ async function getAllCharacters(): Promise<Record<string, unknown>[]> {
 export type { DeleteResult } from "#types";
 export type { CharacterServiceDeps };
 
+// Storage failures cross the domain boundary as-is; handlers map them to
+// 5xx (NB-85).
+export { StorageError } from "./storage.mts";
+
 // Startup-injected default seeds (NB-45) — wired alongside
 // `initCharacterService` in `app.mts`.
 export { initDefaultSeeds } from "./schema-utils.mts";

@@ -1,6 +1,6 @@
 import type { ServerResponse } from "node:http";
 
-import { getCharacter, updateCharacter } from "#models";
+import { StorageError, getCharacter, updateCharacter } from "#models";
 import { validateCharacterUpdate } from "#models/validation";
 import { validateDmToken } from "#auth";
 import { applyFieldUpdate } from "#models/schema-utils";
@@ -120,6 +120,9 @@ export async function handleUpdateCharacter(
       if (error instanceof BodyTooLargeError) {
         res.writeHead(413);
         res.end(JSON.stringify({ error: error.message }));
+      } else if (error instanceof StorageError) {
+        res.writeHead(500);
+        res.end(JSON.stringify({ error: "Internal server error" }));
       } else {
         res.writeHead(400);
         res.end(JSON.stringify({ error: (error as Error).message }));

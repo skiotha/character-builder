@@ -1,5 +1,26 @@
+// Character storage — one JSON file per character under
+// `data/characters/` plus an in-memory index mirrored to
+// `data/index.json` (ADR-002). Internal to the domain layer: outside
+// `src/models/`, only the ADR-013 carve-outs (`src/lib/backup.mts`,
+// `scripts/hard-delete.mts`) import it. Backup restore still writes live
+// files directly, bypassing the invariants below (NB-87).
+//
+// Invariants:
+//   - Every file written here is published whole: staged as a unique
+//     sibling temporary file, then renamed over the destination, so a
+//     reader sees the old or the new content, never a partial file
+//     (NB-85). A failed publication removes its temporary file and leaves
+//     the old file in place. Each file is published on its own; nothing
+//     makes a character file and the index change together.
+//   - `getCharacter` returns `null` only when no file exists; any other
+//     read or parse failure throws `StorageError`.
+//   - Writers to one character are serialized by the per-character write
+//     lock below; readers take no lock.
+
+import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 import { deletePortrait } from "../lib/uploads.mts";
 import { deepMerge } from "./traversal.mts";
@@ -13,6 +34,67 @@ const INDEX_FILE = path.join(DATA_DIR, "index.json");
 const BACKUP_ROOT_DIR = path.join(DATA_DIR, "backups");
 const BACKUP_CHAR_DIR = path.join(BACKUP_ROOT_DIR, "characters");
 const BACKUP_INDEX = path.join(BACKUP_ROOT_DIR, "index.json");
+
+/**
+ * A stored file could not be read, parsed or published. Callers report it
+ * as a server failure — never as a missing character or a bad request.
+ * The underlying error is kept as `cause`.
+ */
+class StorageError extends Error {
+  constructor(message: string, options: { cause: unknown }) {
+    super(message, options);
+    this.name = "StorageError";
+  }
+}
+
+// Windows refuses to replace a file while another handle — a concurrent
+// reader — has it open (EPERM, EACCES or EBUSY). Readers let go within
+// milliseconds, so retry briefly there. Linux replaces open files
+// atomically, so a failure there is final.
+const RENAME_ATTEMPTS = process.platform === "win32" ? 10 : 1;
+const RENAME_RETRY_CODES = new Set(["EPERM", "EACCES", "EBUSY"]);
+
+async function renameOver(staged: string, destination: string): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await fs.rename(staged, destination);
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code ?? "";
+      if (attempt >= RENAME_ATTEMPTS || !RENAME_RETRY_CODES.has(code)) {
+        throw error;
+      }
+      await delay(Math.min(10 * attempt, 50));
+    }
+  }
+}
+
+/**
+ * Replace `destination` with `value` serialized as JSON, all at once.
+ * On failure the staged file is removed, the destination is untouched and
+ * a `StorageError` is thrown.
+ */
+async function publishJsonFile(
+  destination: string,
+  value: unknown,
+): Promise<void> {
+  const staged = `${destination}.${randomUUID()}.tmp`;
+  try {
+    await fs.writeFile(staged, JSON.stringify(value, null, 2), { flag: "wx" });
+    await renameOver(staged, destination);
+  } catch (error) {
+    // The publication failure is the error worth reporting; a failed
+    // cleanup must not replace it.
+    await fs.rm(staged, { force: true }).catch(() => undefined);
+    throw new StorageError(`Could not write ${path.basename(destination)}`, {
+      cause: error,
+    });
+  }
+}
+
+function characterFile(id: string): string {
+  return path.join(LIVE_DATA_DIR, `${id}.json`);
+}
 
 async function ensureBackupDirs(): Promise<void> {
   const fs = await import("fs/promises");
@@ -39,10 +121,8 @@ try {
 
 async function writeCharacterFile(
   character: Record<string, unknown>,
-): Promise<Record<string, unknown>> {
-  const filename = path.join(LIVE_DATA_DIR, `${character.id as string}.json`);
-  await fs.writeFile(filename, JSON.stringify(character, null, 2));
-  return character;
+): Promise<void> {
+  await publishJsonFile(characterFile(character.id as string), character);
 }
 
 async function updateIndexMetadata(
@@ -67,7 +147,7 @@ function buildIndexEntry(
 }
 
 async function saveIndex(): Promise<void> {
-  await fs.writeFile(INDEX_FILE, JSON.stringify(characterIndex, null, 2));
+  await publishJsonFile(INDEX_FILE, characterIndex);
 }
 
 // ── Per-character write serialization ───────────────────────────
@@ -113,7 +193,8 @@ async function saveCharacter(
 async function _saveCharacterUnlocked(
   character: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const filename = path.join(LIVE_DATA_DIR, `${character.id as string}.json`);
+  // Publish first: a failed write must not leave the id in the index.
+  await writeCharacterFile(character);
 
   characterIndex.byId[character.id as string] = buildIndexEntry(character);
 
@@ -137,10 +218,22 @@ async function _saveCharacterUnlocked(
     characterIndex.all.push(character.id as string);
   }
 
-  await fs.writeFile(filename, JSON.stringify(character, null, 2));
   await saveIndex();
 
   return character;
+}
+
+/**
+ * The stamp for a new revision: now, or 1 ms past the stored stamp when
+ * the clock reads earlier. `lastModified` therefore strictly increases
+ * per character even if the server clock steps back; clients order
+ * revisions by it.
+ */
+function nextLastModified(stored: unknown): string {
+  const now = Date.now();
+  const previous = typeof stored === "string" ? Date.parse(stored) : NaN;
+  const stamp = Number.isNaN(previous) ? now : Math.max(now, previous + 1);
+  return new Date(stamp).toISOString();
 }
 
 /**
@@ -161,7 +254,7 @@ async function updateCharacter(
     if (!existing) throw new Error("Character not found");
 
     let updated = deepMerge(existing, updates, { skipUndefined: true });
-    updated.lastModified = new Date().toISOString();
+    updated.lastModified = nextLastModified(existing.lastModified);
 
     if (transform) {
       updated = transform(updated);
@@ -190,15 +283,28 @@ async function updateCharacter(
   });
 }
 
+/**
+ * Read one stored character. `null` means no file exists for `id`; any
+ * other read or parse failure throws `StorageError` (NB-85), so a damaged
+ * file is never mistaken for a deleted character.
+ */
 async function getCharacter(
   id: string,
 ): Promise<Record<string, unknown> | null> {
+  let data: string;
   try {
-    const filename = path.join(LIVE_DATA_DIR, `${id}.json`);
-    const data = await fs.readFile(filename, ENCODING);
-    return JSON.parse(data);
-  } catch {
-    return null;
+    data = await fs.readFile(characterFile(id), ENCODING);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw new StorageError(`Could not read character ${id}`, { cause: error });
+  }
+
+  try {
+    return JSON.parse(data) as Record<string, unknown>;
+  } catch (error) {
+    throw new StorageError(`Could not parse character ${id}`, {
+      cause: error,
+    });
   }
 }
 
@@ -264,7 +370,7 @@ async function _hardDeleteCharacterUnlocked(
       );
     }
 
-    const filename = path.join(LIVE_DATA_DIR, `${characterId}.json`);
+    const filename = characterFile(characterId);
     await fs.unlink(filename);
 
     if (charInfo) {
@@ -297,6 +403,7 @@ async function _hardDeleteCharacterUnlocked(
 }
 
 export {
+  StorageError,
   saveCharacter,
   getCharacter,
   updateCharacter,

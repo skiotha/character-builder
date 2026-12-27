@@ -178,6 +178,9 @@ File-based JSON persistence with an in-memory index. Internal CRUD module called
 - Each character is a separate `.json` file in `data/characters/`
 - An `index.json` maintains lookup maps: `byId`, `byBackupCode`, `byPlayer`, `all`
 - Index is loaded into memory at startup, kept in sync on writes
+- Every file storage writes (a character file or `index.json`) is published whole: staged as a unique sibling `.tmp` file, then renamed over the destination (retried briefly on Windows, which refuses to replace a file a reader holds open). Readers take no lock and see the old or the new file, never a partial one. A failed publication removes the staged file and keeps the old one. Each file is published on its own; no transaction spans a character file and the index. Backup restore still writes live files directly (NB-87)
+- `getCharacter` returns `null` only when no file exists. Any other read or parse failure throws `StorageError`; handlers answer it with 500, never 404 or 400 (NB-85)
+- `updateCharacter` stamps `lastModified` with the later of now and the stored stamp + 1 ms, so it strictly increases per character even if the server clock steps back
 - Per-character write lock serializes concurrent writers to the same file: it covers the final read-merge-write inside `updateCharacter`, not the PATCH handler's earlier read and validation (NB-61), and it does not prevent lost updates (NB-60)
 - Backup system: snapshot-based, stored in `data/backups/`
 

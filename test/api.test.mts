@@ -1,4 +1,5 @@
 import http from "node:http";
+import fs from "node:fs/promises";
 import { describe, it, mock, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
@@ -88,23 +89,13 @@ async function createTestCharacter(
   overrides?: Record<string, unknown>,
   playerId: string = "player-api-test",
 ): Promise<CreatedCharacter> {
-  const charData = makeCharacter(overrides);
-  // Strip server-controlled fields
-  delete charData.id;
-  delete charData.backupCode;
-  delete charData.created;
-  delete charData.lastModified;
-  delete charData.schemaVersion;
-  // Strip DM-write-only fields that owners cannot set during creation
-  delete charData.effects;
-
   const res = await fetch(`${BASE}/api/v1/characters`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "x-player-id": playerId,
     },
-    body: JSON.stringify({ ...charData, playerId }),
+    body: JSON.stringify(creationPayload(overrides, playerId)),
   });
 
   assert.equal(
@@ -114,6 +105,23 @@ async function createTestCharacter(
   );
   const body = (await res.json()) as CreatedCharacter;
   return body;
+}
+
+/** A POST /characters body an owner is allowed to send. */
+function creationPayload(
+  overrides: Record<string, unknown> | undefined,
+  playerId: string,
+): Record<string, unknown> {
+  const charData = makeCharacter(overrides);
+  // Strip server-controlled fields
+  delete charData.id;
+  delete charData.backupCode;
+  delete charData.created;
+  delete charData.lastModified;
+  delete charData.schemaVersion;
+  // Strip DM-write-only fields that owners cannot set during creation
+  delete charData.effects;
+  return { ...charData, playerId };
 }
 
 // ── Character CRUD ────────────────────────────────────────────────
@@ -2146,5 +2154,238 @@ describe("Domain layer integration", () => {
     const event = await eventPromise;
     assert.equal(event.type, "character-deleted");
     assert.equal(event.characterId, char.id);
+  });
+});
+
+// ── Character file publication & read failures (NB-85) ───────────
+
+describe("character storage failures (NB-85)", () => {
+  const OWNER = "player-nb85";
+  const characterDir = join(tempDir.dir, "characters");
+
+  function getAsOwner(id: string): Promise<Response> {
+    return fetch(`${BASE}/api/v1/characters/${id}`, {
+      headers: { "x-player-id": OWNER },
+    });
+  }
+
+  function patchLocation(id: string, location: string): Promise<Response> {
+    return fetch(`${BASE}/api/v1/characters/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-player-id": OWNER },
+      body: JSON.stringify({
+        updates: [{ field: "location", value: location, operation: "set" }],
+      }),
+    });
+  }
+
+  async function statusOf(res: Response): Promise<number> {
+    await res.arrayBuffer();
+    return res.status;
+  }
+
+  function streamStatus(id: string): Promise<number> {
+    return new Promise((resolve, reject) => {
+      const req = http.get(
+        `${BASE}/api/v1/characters/${id}/stream?playerId=${OWNER}`,
+        (res) => {
+          resolve(res.statusCode!);
+          res.destroy();
+        },
+      );
+      req.on("error", reject);
+    });
+  }
+
+  /** Entries in the characters directory that are not character files. */
+  async function strayFiles(): Promise<string[]> {
+    const names = await fs.readdir(characterDir);
+    return names.filter((name) => !name.endsWith(".json"));
+  }
+
+  /** Fails instead of hanging when `promise` never settles. */
+  async function within<T>(
+    promise: Promise<T>,
+    ms: number,
+    message: string,
+  ): Promise<T> {
+    let timer: NodeJS.Timeout | undefined;
+    const expiry = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), ms);
+    });
+    try {
+      return await Promise.race([promise, expiry]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function failingRename(): Promise<void> {
+    return Promise.reject(
+      Object.assign(new Error("EIO: simulated"), { code: "EIO" }),
+    );
+  }
+
+  it("GET sees the whole old character until publication, then the whole new one", async (t) => {
+    const char = await createTestCharacter({ location: "Old Gate" }, OWNER);
+    const before = (await (await getAsOwner(char.id)).json()) as Record<
+      string,
+      unknown
+    >;
+
+    const realRename = fs.rename;
+    let reachedRename!: () => void;
+    const paused = new Promise<void>((resolve) => (reachedRename = resolve));
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    t.mock.method(
+      fs,
+      "rename",
+      async (...args: Parameters<typeof fs.rename>) => {
+        reachedRename();
+        await gate;
+        return realRename(...args);
+      },
+    );
+
+    const patching = patchLocation(char.id, "New Gate");
+    await within(paused, 2000, "the update never reached rename");
+
+    const during = await getAsOwner(char.id);
+    assert.equal(during.status, 200);
+    assert.deepEqual(await during.json(), before);
+    assert.equal(
+      (await strayFiles()).length,
+      1,
+      "the new version is staged beside the live file",
+    );
+
+    release();
+    const patched = await patching;
+    assert.equal(patched.status, 200);
+    const { character } = (await patched.json()) as {
+      character: Record<string, unknown>;
+    };
+    t.mock.restoreAll();
+
+    const after = (await (await getAsOwner(char.id)).json()) as Record<
+      string,
+      unknown
+    >;
+    assert.equal(after.location, "New Gate");
+    assert.deepEqual(after, {
+      ...character,
+      _permissions: before._permissions,
+    });
+    assert.deepEqual(await strayFiles(), []);
+  });
+
+  it("a failed replacement answers 500 and leaves the old character readable", async (t) => {
+    const char = await createTestCharacter({ location: "Old Gate" }, OWNER);
+    const before = await (await getAsOwner(char.id)).json();
+    t.mock.method(fs, "rename", failingRename);
+
+    const res = await patchLocation(char.id, "New Gate");
+    t.mock.restoreAll();
+
+    assert.equal(res.status, 500);
+    assert.deepEqual(await res.json(), { error: "Internal server error" });
+    const after = await getAsOwner(char.id);
+    assert.equal(after.status, 200);
+    assert.deepEqual(await after.json(), before);
+    assert.deepEqual(await strayFiles(), []);
+  });
+
+  it("a failed creation answers 500 and leaves no staged file", async (t) => {
+    t.mock.method(fs, "rename", failingRename);
+
+    const res = await fetch(`${BASE}/api/v1/characters`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-player-id": OWNER },
+      body: JSON.stringify(
+        creationPayload({ characterName: "Unwritten" }, OWNER),
+      ),
+    });
+    t.mock.restoreAll();
+
+    assert.equal(res.status, 500);
+    assert.deepEqual(await res.json(), { error: "Internal server error" });
+    assert.deepEqual(await strayFiles(), []);
+  });
+
+  const corruptions: Array<[string, string, (file: string) => Promise<void>]> =
+    [
+      [
+        "malformed JSON",
+        "Tornara",
+        (file) => fs.writeFile(file, '{"id": "torn'),
+      ],
+      [
+        "a directory in place of the file",
+        "Dirara",
+        async (file) => {
+          await fs.rm(file);
+          await fs.mkdir(file);
+        },
+      ],
+    ];
+
+  for (const [label, characterName, corrupt] of corruptions) {
+    it(`answers 500, not 404 or 400, when the stored file is ${label}`, async () => {
+      const char = await createTestCharacter({ characterName }, OWNER);
+      const file = join(characterDir, `${char.id}.json`);
+      await corrupt(file);
+      __resetRecoveryRateLimiters();
+
+      try {
+        const statuses = {
+          get: await statusOf(await getAsOwner(char.id)),
+          patch: await statusOf(await patchLocation(char.id, "Anywhere")),
+          stream: await within(
+            streamStatus(char.id),
+            2000,
+            "the stream never answered",
+          ),
+          recover: await statusOf(
+            await fetch(`${BASE}/api/v1/recover`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                characterName,
+                backupCode: char.backupCode,
+              }),
+            }),
+          ),
+        };
+
+        assert.deepEqual(statuses, {
+          get: 500,
+          patch: 500,
+          stream: 500,
+          recover: 500,
+        });
+      } finally {
+        // A missing file reads as "no character", so later list reads
+        // skip it instead of failing.
+        await fs.rm(file, { recursive: true, force: true });
+      }
+    });
+  }
+
+  it("repeated reads during updates stay 200", async () => {
+    const char = await createTestCharacter({ location: "Stop 0" }, OWNER);
+    const nagara = await import("#models");
+
+    const reads: Promise<number>[] = [];
+    for (let i = 1; i <= 100; i++) {
+      reads.push(getAsOwner(char.id).then(statusOf));
+      await nagara.updateCharacter(char.id, { location: `Stop ${i}` });
+    }
+
+    const statuses = await Promise.all(reads);
+    assert.deepEqual(
+      statuses.filter((status) => status !== 200),
+      [],
+    );
   });
 });
