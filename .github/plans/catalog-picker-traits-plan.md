@@ -2,8 +2,9 @@
 
 **Status:** active (2026-12-22). Split out of step 4 of
 [`catalog-picker-dialog-plan.md`](./catalog-picker-dialog-plan.md) at the
-step-4 readiness review; decisions S4-1 – S4-18 below, amended again
-2026-12-27 after checking the write path. Sub-steps 4a-i-a and 4a-i-b
+step-4 readiness review; decisions S4-1 – S4-21 below, amended again
+2026-12-27 after checking the write path and 2026-12-28 at the bug
+triage. Sub-steps 4a-i-a and 4a-i-b
 are done; 4a-i-c is next.
 **Owner:** user (design authority, reviews every sub-step in the browser,
 commits) + agent (implementation, browser checks)
@@ -230,9 +231,13 @@ one short file. The parent's step 4 is now a pointer here.
   NB-86 (4a-i-c), NB-65 (the client gate, 4a-ii-a – 4a-ii-b), NB-66
   (re-measure with the real list, 4b-ii), NB-64 (confirm / deny and
   fix, 4d-i), NB-83 before NB-82 (S4-13, S4-18, 4d-i), and NB-67 if
-  4b-ii's numbers allow it (S4-12, 4d-ii). **Not folded:** NB-60 /
-  NB-62 / NB-63 (the lost-update policy stays accepted risk under
-  ADR-003), NB-56 and NB-68 (creation; the parent's step 6).
+  4b-ii's numbers allow it (S4-12, 4d-ii). _Added 2026-12-28:_ NB-52
+  and NB-55 (router, 4a-ii-b, S4-21) and NB-89 (4d-i, S4-20). **Not
+  folded:** NB-60 / NB-62 / NB-63 (the lost-update policy stays accepted
+  risk under ADR-003), NB-56, NB-57 and NB-68 (creation; the parent's
+  step 6). Every other open bug has its home in the
+  [Chunk I plan](./phase6-chunkI-plan.md) (steps 3½ and 5) or in
+  [`phase6-plan.md`](./phase6-plan.md) Chunk J.0.
 - **S4-10. Opportunistic improvements are welcome** (the user,
   2026-12-22): when a sub-step touches code that can be improved cheaply,
   improve it even if that widens the sub-step a little, and record each
@@ -310,6 +315,30 @@ Added at the pre-implementation review (2026-12-27, with the user):
   that role, including nested fields. Use schema permissions, not a
   second list of private paths. Keep transport-only exclusions and
   preserve the full character for authorized readers.
+
+Added at the bug triage (2026-12-28, with the user):
+
+- **S4-19. Public viewers keep `id` and `lastModified`.** The schema marks
+  both `public: NO`, so stripping by schema (S4-18) would remove them. The
+  client matches characters by id, and S4-16 does not adopt a snapshot
+  without a stamp: public sheets would stop updating. Make both
+  public-readable before anything is stripped. `created` and
+  `schemaVersion` stay private; no client code reads them. `flags`,
+  `specialAttacks` and `reactions` have no schema entry at all. Declare
+  them like `traditions` (derived, server-controlled, hidden, readable by
+  everyone), so the public payload can drop undeclared fields instead of
+  letting them through.
+- **S4-20. A soft-deleted character is gone for everyone but the DM**
+  (NB-89, reopened). GET already answers 404; PATCH, checked on the locked
+  read, and the stream do the same. One shared function decides the
+  caller's access from the character, the player id and the DM token, and
+  GET, PATCH and the stream all use it. Whether recovery by backup code
+  may still return such a character is settled with the user when 4d-i
+  starts.
+- **S4-21. The router bugs belong to 4a-ii-b** (NB-52, NB-55). Its checks
+  leave and reopen sheets while requests are pending, and NB-52 drops
+  exactly such a navigation. NB-55 sits in the same function family and
+  costs one more check.
 
 ## Drifts acknowledged (the parent's step-4 text vs. now)
 
@@ -518,7 +547,8 @@ a column names an item.
     and none on the SSE echo.
   - Typecheck and tests green.
 
-- **4a-ii-b — Sheet writers on the queue.** Decisions S4-5, S4-16.
+- **4a-ii-b — Sheet writers on the queue.** Decisions S4-5, S4-16,
+  S4-21.
   1. **Move every sheet writer onto the queue:**
      - `equipment-list`: remove by weapon id (`#removeWeapon` takes an
        index today); the `combat.carried` re-map is computed when sent.
@@ -534,6 +564,13 @@ a column names an item.
   2. If writers stop calling `api.patchCharacter` directly, amend
      ADR-017 §patch-helper in place (anchor unchanged) and its summary
      line in `AGENTS.md`.
+  3. **Router** (S4-21), `public/router.mjs`:
+     - NB-52: after a view finishes loading, compare the hash with the one
+       it was loaded for and route once more if it changed. The replaced
+       view's cleanup still runs.
+     - NB-55: navigating away from an invalid pathname returns to the
+       application root (`/#dashboard`, not `/randomstring#dashboard`).
+       Static-file, API and dev-gallery URLs are not rewritten.
 
   **Done when:**
   - Browser, with delayed responses: two quick weapon removals remove
@@ -550,7 +587,12 @@ a column names an item.
   - The existing sheet writers still work (editable field, equipment add
     / remove, weapon slot, armor slot, portrait upload and crop), each
     with one render per host per PATCH and none on the SSE echo.
-  - NB-65 is resolved with regression tests. Typecheck and tests green.
+  - Browser: with a slow character GET, a hash change made during the load
+    ends on the new route, and the view it replaced is cleaned up once.
+    From `/randomstring`, going to the dashboard gives `/#dashboard`;
+    refresh, back and forward still work.
+  - NB-65 is resolved with regression tests; NB-52 and NB-55 move to
+    `resolved.md`. Typecheck and tests green.
 
 - **4b-i — Picker model and learned-entry updates.** Decisions S4-8,
   S4-14, S4-17; inherited rules above.
@@ -745,14 +787,27 @@ a column names an item.
   - One render per host per PATCH, none on the SSE echo.
   - Typecheck and tests green.
 
-- **4d-i — Public payloads and stream recovery.** Decisions S4-13,
-  S4-18.
-  1. **NB-83, then NB-82** (S4-18, S4-13): make the public GET and SSE
-     payload schema-derived, then subscribe a mismatched `playerId` as
-     public instead of refusing it. Replace the 403 test
-     (`test/api.test.mts`) with payload assertions for the public role.
-     Browser-check the public sheet with private fields absent.
-  2. **NB-64, confirm / deny** per the tracker: the stream intercepted
+- **4d-i — Public payloads, access and stream recovery.** Decisions
+  S4-13, S4-18 – S4-20. Items 1 – 3 run in this order.
+  1. **NB-83** (S4-18, S4-19): first make `id` and `lastModified`
+     public-readable and declare `flags`, `specialAttacks` and
+     `reactions`. Then derive the public GET and SSE payload from the
+     schema: drop what the role may not read and what is undeclared; a
+     declared field without declared children passes whole. `_permissions`
+     is added after this and stays. Rewrite the comment in
+     `src/models/character.mts` that calls the three collections
+     unregistered. Creation rejects a posted `flags` as unknown today;
+     declared, it is ignored with a warning like any server-controlled
+     field. Browser-check the public sheet with private fields absent.
+  2. **NB-89** (S4-20): the shared access function, used by GET, PATCH and
+     the stream. A soft delete also tells open non-DM streams that the
+     character is gone, with the `character-deleted` event item 4 handles;
+     today it sends an ordinary update. Check a portrait upload in flight
+     during the deletion.
+  3. **NB-82** (S4-13): subscribe a mismatched `playerId` as public
+     instead of refusing it. Replace the 403 test (`test/api.test.mts`)
+     with payload assertions for the public role.
+  4. **NB-64, confirm / deny** per the tracker: the stream intercepted
      with one 503, then passed through; and a dropped stream with a PATCH
      from a second context before it resumes. If confirmed: reconnect
      explicitly with backoff, refetch the character on every (re)open
@@ -765,11 +820,16 @@ a column names an item.
      (`Last-Event-ID`).
 
   **Done when:** tests and a browser check show public GET and SSE
-  payloads without private fields. A second player watching the sheet sees
-  each change live. A 503 and a dropped stream recover and catch up, and
-  hard-deleting the character stops the retries. NB-64 is resolved or
-  denied; NB-82 and NB-83 move to `resolved.md`. Typecheck and tests
-  green.
+  payloads without private fields but with `id` and `lastModified`; owner
+  and DM payloads are unchanged. A second player and a visitor without a
+  token watching the sheet both see each change live, through 4a-ii-a's
+  freshness rule. A 503 and a dropped stream recover and catch up, and
+  hard-deleting the character stops the retries. After a soft delete,
+  GET, PATCH and the stream answer 404 for the owner and the public, a
+  PATCH queued behind the deletion writes nothing, an open sheet says the
+  character is gone, and the DM keeps full access. NB-64 is resolved or
+  denied; NB-82, NB-83 and NB-89 move to `resolved.md`. Typecheck and
+  tests green.
 
 - **4d-ii — Live picker and close-out.** Decisions S4-2, S4-6, S4-12.
   1. **Refresh hook** (S4-6) in `catalog-dialog.mjs`; rewrite the "The
@@ -849,7 +909,8 @@ a column names an item.
 - Development characters made for a check are disposable (pre-launch):
   remove them afterwards with `scripts/hard-delete.mts`.
 - Server-side changes: 4a-i-a – 4a-i-c (the write path) and NB-83 /
-  NB-82 in 4d-i; everything else is client code, CSS, docs and trackers.
+  NB-89 / NB-82 in 4d-i; everything else is client code, CSS, docs and
+  trackers.
 
 ## References to sweep on completion
 
@@ -864,10 +925,11 @@ column (it cites the roadmap item).
 - [ ] 4a-i-c — Catalog-id uniqueness: NB-86
 - [ ] 4a-ii-a — Client freshness and queue core: NB-65 gate,
   `getQualities()`
-- [ ] 4a-ii-b — Sheet writers on the queue
+- [ ] 4a-ii-b — Sheet writers on the queue; router: NB-52, NB-55
 - [ ] 4b-i — Picker model and learned-entry updates
 - [ ] 4b-ii — Picker dialog and learning, NB-66
 - [ ] 4c-i — Sheet card display (design D22)
 - [ ] 4c-ii — Sheet card actions
-- [ ] 4d-i — Public payloads and stream recovery: NB-83, NB-82, NB-64
+- [ ] 4d-i — Public payloads, access and stream recovery: NB-83, NB-89,
+  NB-82, NB-64
 - [ ] 4d-ii — Live picker (NB-67 per S4-12), step gate and close-out

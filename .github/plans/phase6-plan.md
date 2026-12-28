@@ -58,7 +58,10 @@ chunks that resolve them.
 | H.2 | Real validators (budget invariant, health, strict catalog membership) | large | — | large | small | ✅ Done (2026-08-08) |
 | H.3 | `natural_weapon` unification via registry (NB-45) | medium | — | medium | small | ✅ Done (2026-09-01) |
 | H.4 | Tracker & bookkeeping reconciliation | — | — | — | medium | ✅ Done (2026-09-01) |
-| H.5 | Contract docs: data-contracts & sibling integration | — | — | — | large | ⏳ Not started |
+| H.5 | Contract docs: data-contracts & sibling integration | — | — | — | large | ✅ Done (2026-09-01) |
+| I | Catalog-driven client pickers | large | small | medium | medium | 🔄 In progress ([own plan](./phase6-chunkI-plan.md)) |
+| J.0 | Architecture review & hardening (gate for J and Phase 7) | sized by the review | — | sized by the review | medium | ⏳ Not started |
+| J | Real-data engine test suite | — | — | huge | small | ⏳ Not started |
 
 ---
 
@@ -1688,6 +1691,68 @@ above; executed in Chunk H.3 (NB-45).
 
 ---
 
+## Chunk J.0 — Architecture Review & Hardening (GATE)
+
+> Added 2026-12-28 at the bug triage, with the user. 21 of the 41 bugs open
+> that day trace back to six design gaps rather than to single mistakes.
+> The main decisions hold up (file storage, SSE, the effect pipeline, the
+> domain gate), so the expected outcome is targeted refactoring, not a
+> rewrite.
+>
+> **Why here.** After Chunk I every way of editing a character exists, so
+> the review judges real use. Chunk J then locks engine output in hundreds
+> of tests, so engine changes made after it cost twice. In Phase 7 the bot
+> becomes a second writer and reads `data/index.json` directly. And before
+> launch there is no data to migrate.
+
+**Preconditions.** Chunk I is closed. NB-58 is done (TypeScript pinned; CI
+runs the typecheck and the tests), so refactoring is checked on every push.
+
+### Part 1 — Review (read-only)
+
+No code changes. For each area below, answer three questions from the code
+as it is then: what does the design assume, which planned feature breaks
+that assumption, and what would it cost to leave it? Give each a verdict:
+**keep**, **fix** or **rebuild**.
+
+| Area | What to settle | Bugs |
+| --- | --- | --- |
+| Field rules | After Chunk I step 3½: do read access, write access and values come from one source? | NB-48, NB-62, NB-83, NB-88, NB-93 |
+| Access | After the traits plan's 4d-i: does any handler still decide on its own who may do what? | NB-82, NB-89 |
+| Storage | Is `index.json` a cache rebuilt from the character files, or a second source of truth? Does backup restore go through the domain layer? | NB-87, NB-90, NB-91, NB-92 |
+| Write conflicts | With two writers: accepted risk, relative updates, or a precondition on `lastModified`? Do `increment` and `push` stay in the API? | NB-60, NB-62 |
+| Client copies of server rules | What is left after creation mode ships (defaults, derived stats), and should the preview endpoint replace it? | NB-56, NB-57, NB-68 |
+| Effect origin and conditions | How does the engine say where an effect came from, and that it applies only sometimes? Do qualities grant effects and reactions like traits do? | NB-33, NB-34, NB-73, NB-74, NB-77, NB-80 |
+| Catalog and engine vocabulary | Flag registry, structural checks of catalog entries, talent scaling, the raw effect shape, the `armor` rename | NB-35, NB-43, NB-47, NB-75, NB-78 |
+| Equipment as catalog copies | Traits store an id; weapons and armor store a full copy, and slots point at a list position. Catalog fixes and Russian names do not reach stored characters. Store ids instead? | none yet |
+
+The table is a starting point, not a limit. Also check the design against
+features no bug points at yet: the inventory and acquisition model, the
+creation preview, Russian localization, the DM effects editor, the visual
+redesign and the sibling exports.
+
+**Output:** a new plan, `architecture-hardening-plan.md`, holding the
+verdicts as decisions agreed with the user and the approved fixes as steps.
+Changed decisions amend their ADR.
+
+### Part 2 — Hardening
+
+The approved fixes run in that plan, in two groups:
+
+1. **Engine and catalog**, which block Chunk J.
+2. **Storage and write conflicts**, which block Phase 7.
+
+**Bugs with no step on purpose.** NB-14, NB-40, NB-41, NB-42, NB-63 and
+NB-76 wait for the trigger named in their entries. The review only confirms
+that the trigger has not fired.
+
+**Done when:** every area has a verdict agreed with the user; every open bug
+has a step, a trigger or a closed entry; group 1 has shipped before Chunk J
+starts and group 2 before Phase 7 starts, or the user deferred an item
+explicitly.
+
+---
+
 ## Chunk J — Real-Data Engine Test Suite
 
 > **Precondition.** Reference data must be stable. After Chunk F closes
@@ -1695,7 +1760,8 @@ above; executed in Chunk H.3 (NB-45).
 > and the RPG pipeline is expected to behave deterministically end-to-end.
 > Until that point, real-data tests would rot daily.
 >
-> **Sequence.** Sits after Chunk I. Layer 1 (per-entry spot tests) may
+> **Sequence.** Sits after Chunk J.0, whose engine changes would otherwise
+> invalidate these tests. Layer 1 (per-entry spot tests) may
 > ride alongside Chunk G's reference-lint if convenient — they share the
 > registry-loading scaffold. Layers 2 and 3 wait for Chunk I so that
 > end-to-end fixtures can be authored against the final, UI-reachable
@@ -1885,6 +1951,7 @@ G blocks on E (uses real registry).
 F blocks on A's authoring spec AND on F.0; runs as a long user-owned bulk edit.
 G's reference-lint test (G step 6) blocks on F being complete.
 H blocks on G.
+J.0 (gate, added 2026-12-28) blocks on I, and blocks J and Phase 7.
 I blocks on Chunk H.2 (validators must exist before pickers can rely on
 them) but can begin the per-component pickers (steps 2–6) opportunistically
 as soon as the matching schema field is stable — `equipment-list` in
@@ -1892,7 +1959,7 @@ particular can ship right after E since `equipment.weapons[]` is already
 final.
 
 Suggested execution: A → B → C → D → E → F.0 → G (registry + tests landing
-first; lint-over-real-data turned on once F finishes) → H → I → J. F runs
+first; lint-over-real-data turned on once F finishes) → H → I → J.0 → J. F runs
 independently in user time after A and F.0 ship. Chunk I closes Phase 6
 with a manually usable app; Chunk J locks the catalog↔engine contract
 once both have stabilized. J's Layer 1 (per-entry spot tests) may ride

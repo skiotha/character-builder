@@ -34,7 +34,7 @@
 - **Where:** `public/views/creation-view.mjs` (`handleFormSubmit` catch block, `showErrorMessage`) and `public/api.mjs` `createCharacter`, which attaches `body.details` to the thrown error while the view prints only `error.message`.
 - **Impact:** Any server-side rejection at creation — the primary-attribute budget, an unknown field, the XP ceiling (`unspent ≤ total`, ES §xp-ledger) — renders as `Error: Character validation failed`, appended after the last field (about 1 700 px down the page in the test browser, below the fold), without naming the field or the reason; the reasons reach only the console. The form exposes an editable `experience.unspent` input (the hidden `experience.total` stays 50), so a player reaches the XP rejection by ordinary typing. Reproduced 2026-12-19: unspent 60 with total 50 → `POST /api/v1/characters` 400 with `details[0].error` `Unspent XP (60) cannot exceed total XP (50)`; the page showed only the generic line.
 - **Fix when scoped:** show each `details[].error` next to its control (or in an alert region at the top of the form) and scroll / focus to it. Picker creation mode (picker plan step 6) rewrites the creation view's XP handling and adds more server rejections, so it is the natural moment; step 6 also decides whether the `Unspent XP` input stays editable at creation (see NB-63).
-- **Status:** ⚠️ Open — reproduced 2026-12-19 during the step-3a browser check.
+- **Status:** ⚠️ Open — reproduced 2026-12-19 during the step-3a browser check. Folded into the catalog-picker plan's step 6, creation mode.
 
 ## LOW — Fix opportunistically
 
@@ -42,31 +42,31 @@
 - **Where:** `public/router.mjs` `handleRoute` — the `isNavigating` re-entrancy guard returns early while `await route.view(...)` is pending, and nothing re-runs routing once the load settles.
 - **Impact:** If the hash changes mid-load (back button pressed while the sheet is fetching, two quick `#home` / card clicks, a scripted `goto` racing the first render) the URL and the rendered view desync: the address bar shows the new route, the old one finishes rendering and stays. Reproduces only inside the fetch window, so it is rare in practice.
 - **Fix when scoped:** replace the boolean guard with a navigation token — record the target hash on entry, and after `await route.view(...)` compare it with `location.hash`; if they differ, route again for the current hash (one trailing re-run is enough, the in-flight view's cleanup is returned and called like any other). Alternatively abort the in-flight load via `AbortSignal` passed to the view.
-- **Status:** ⚠️ Open — surfaced 2026-09-16 while making the router hash-driven (ADR-017 teardown work); guard kept as-is there because the leak gate does not exercise the race.
+- **Status:** ⚠️ Open — surfaced 2026-09-16 while making the router hash-driven (ADR-017 teardown work); guard kept as-is there because the leak gate does not exercise the race. Scheduled in the traits-picker plan's step 4a-ii-b (2026-12-28).
 ### NB-53. Dashboard cards without a portrait show a broken image
 - **Where:** `public/components/character-card.mjs` `renderPortrait` — the no-portrait branch creates an `<img>` with `alt="Default portrait"` and size attributes but no `src`.
 - **Impact:** Every character without an uploaded portrait renders as a broken image with its alt text showing on the dashboard card. Cosmetic; screen readers announce a "Default portrait" that is not there.
 - **Fix when scoped:** render a real placeholder (a decor asset per DS §assets, or a CSS-drawn frame with an empty `alt`), or omit the `<img>` and let the `<picture>` style the empty state.
-- **Status:** ⚠️ Open — noticed 2026-11 during the catalog-picker browser checks; outside that work, left as-is.
+- **Status:** ⚠️ Open — noticed 2026-11 during the catalog-picker browser checks; outside that work, left as-is. Scheduled in the Chunk I plan's step 5 (2026-12-28).
 
 ### NB-54. Home link is announced as "Ahani home icon"
 - **Where:** `public/index.html` header — `<svg role="img" aria-label="Ahani home icon">` inside `a#home`, a leftover from the Ahani site.
 - **Impact:** The link's accessible name names another project and describes the icon rather than the destination.
 - **Fix when scoped:** name the link by its purpose (e.g. `aria-label="Dashboard"` on the `<a>`, the SVG `aria-hidden="true"`), with the copy following the l10n pass.
-- **Status:** ⚠️ Open — noticed 2026-11-17 while separating the Nagara and Ahani Figma files.
+- **Status:** ⚠️ Open — noticed 2026-11-17 while separating the Nagara and Ahani Figma files. Scheduled in the Chunk I plan's step 5 (2026-12-28).
 
 ### NB-55. SPA fallback keeps an invalid pathname when navigating to a hash route
 - **Where:** `src/app.mts` `serveClient` serves the SPA for an unknown pathname; `public/router.mjs` `navigate` changes only `window.location.hash`, leaving that pathname intact.
 - **Reproduction:** open a mistyped address such as `http://127.0.0.1:3000/randomstring`, then navigate to the dashboard. The resulting URL is `/randomstring#dashboard` rather than `/#dashboard`.
 - **Impact:** The app may recover to a valid view, but the address bar, copied links and subsequent hash navigation retain the invalid path.
 - **Expected / fix when scoped:** keep the permissive initial-page / dashboard fallback, but normalize the pathname to the application's root when recovering. Verify direct typo URLs, subsequent navigation, refresh and browser back/forward; do not rewrite legitimate static-file, API or dev-gallery URLs.
-- **Status:** ⚠️ Open — reported by the user and reproduced 2026-11-17; recorded only, not fixed as part of the gallery work.
+- **Status:** ⚠️ Open — reported by the user and reproduced 2026-11-17; recorded only, not fixed as part of the gallery work. Scheduled in the traits-picker plan's step 4a-ii-b (2026-12-28).
 
-### NB-57. Unused no-op `sanitizeTextFields` stub in a misspelled file
-- **Where:** `public/validation/sanitatization.mjs` — `sanitizeTextFields` returns a shallow copy and changes nothing; no module imports it.
-- **Impact:** Dead code that suggests client-side text sanitization exists when it does not. The filename typo ("sanitatization") also hides it from searches for "sanitization".
-- **Fix when scoped:** delete it, or rename it to `sanitization.mjs` and give it a real job if a client-side hook is still wanted. Server-side validation stays authoritative either way.
-- **Status:** ⚠️ Open — noticed 2026-11-19 during a read-only project review.
+### NB-57. `public/validation/` is dead code, including a no-op `sanitizeTextFields` stub
+- **Where:** `public/validation/sanitatization.mjs` — `sanitizeTextFields` returns a shallow copy and changes nothing; no module imports it. Widened 2026-12-28 to the whole folder: `ui.mjs` (`FormValidator`) has no importer and `engine.mjs` is imported only by `ui.mjs`. `public/utils/merge.mjs` and `MAX_EXP` in `public/utils/rpg.mjs` serve only those two files.
+- **Impact:** Dead code that suggests client-side validation and text sanitization exist when they do not. `engine.mjs` also carries a second, outdated copy of server rules (e.g. a primary budget of *at most* 80, where the server requires exactly 80). The filename typo ("sanitatization") also hides it from searches for "sanitization".
+- **Fix when scoped:** delete the folder, `public/utils/merge.mjs` and `MAX_EXP`. Server-side validation stays authoritative; the creation form shows its errors (NB-68).
+- **Status:** ⚠️ Open — noticed 2026-11-19 during a read-only project review. Scheduled in the catalog-picker plan's step 6, creation mode (2026-12-28).
 
 ### NB-66. Picker list re-render cost scales with the whole list
 - **Where:** `public/components/catalog-dialog.mjs` `rerender` / `select` (two cards per selection click); the list items carry no containment (`content-visibility: visible`, `contain: none`).

@@ -103,6 +103,9 @@ Verified in-browser and via the API before starting step 1:
    (add/edit/remove). No new server validators — ADR-003 trusted posture;
    the existing `type: "array"` check suffices. Affiliations' entity-backed
    future stays a roadmap item.
+   _Amended 2026-12-28 (with the user):_ the check does not suffice. It
+   stores numbers, objects and `null` (NB-93), which the editors would
+   have to render. Step 3½ adds element rules first.
 8. **The seven free-form equipment arrays** (everything `equipment-list`
    covers except `weapons`) render as **visible, disabled placeholders** with
    `TODO(<scope>)` comments at the render sites. Runes cataloging is NB-14.
@@ -168,8 +171,9 @@ _Added 2026-09-16 (with the user), during the step-1 readiness check:_
 - DM `effect-list` editor; traditions surface (both stay hidden + stubbed).
 - Catalogs or structured editors for the seven free-form equipment arrays.
 - RU localization; weapon-cards `<dialog>` UI (both Phase 8).
-- `DEFAULT_CHARACTER` staleness in `public/utils/rpg.mjs` (Phase 8 parity
-  item); NB-48 parent-object PATCH bypass (field-level PATCHes only here).
+- `DEFAULT_CHARACTER` staleness in `public/utils/rpg.mjs` (NB-56, in the
+  prerequisite plan's step 6). _NB-48, the parent-object PATCH bypass, was
+  listed here too; it is in scope since 2026-12-28, step 3½._
 
 ## Steps
 
@@ -364,12 +368,46 @@ in-browser pass over the touched view (Playwright MCP, per the
   `/api/v1/traits` (merged, `source`-stamped), stored shape per
   `docs/data-contracts.md` §1.2, tier picker inline; talents from
   `/api/v1/talents`, level within `1..levels`.
+- **Step 3½ — Field rules (NB-48, NB-62, NB-88, NB-93).** Server-only;
+  added 2026-12-28 at the bug triage, with the user. All four have one
+  cause: `validateCharacterUpdate` checks the path a client names, not the
+  values it supplies underneath. It runs before step 4 because that step
+  opens editors on fields the server does not check. Replace the per-path
+  checks with one walk over the schema:
+  - **Permissions (NB-48):** writing an object needs write access to every
+    leaf it supplies. Settle reject or strip first; today's client sends
+    only leaves, whole arrays and armor slots, so neither breaks it.
+  - **Values (NB-88, NB-62):** check each touched leaf's **merged** value
+    against its schema, whatever the operation. Tell arrays from objects,
+    keep nullable slots nullable, and do not re-check stored recalc output
+    the PATCH never touched. The special case for the two XP leaves
+    (NB-84) then goes.
+  - **Operations (NB-62):** `increment` only on number fields, `push` only
+    on array fields. Whether both stay in the API is decided with NB-60 in
+    Chunk J.0.
+  - **Lists (NB-93):** an array field can declare a rule for its elements,
+    and `max` is its length limit. Needed at least for
+    `background.notes`, `affiliations` and the `equipment.runes` limit.
+    Settle the affiliation shape first: decision 7 says plain strings,
+    `Affiliation` in `src/rpg-types.mts` says `{ name, reputation }`.
+    Catalog-backed lists keep `validateCatalogRefs`.
+  - **Creation uses the same walk,** so POST and PATCH cannot disagree.
+  - **Docs, same commit:** `docs/architecture.md` §3.4 and the NB-62 gap
+    note in ES §primaries.
+
+  **Done when:** every reproduction in the four entries is refused and
+  writes nothing: `background = { age: -1 }`, an owner's `attributes`
+  object with changed primaries, `increment` past 15, a string
+  `increment`, `push` onto a string, `notes = [1, {}, null]`, five runes.
+  Valid object writes still work, and so does every sheet writer in the
+  browser (editable field, equipment, weapon and armor slots, portrait
+  crop). NB-84's tests pass without its special case. The four entries
+  move to `resolved.md`; NB-62 leaves its open question with NB-60.
 - **Step 4 — Rituals picker + notes/affiliations editors.** `ritual-list`:
   fetch `/api/v1/rituals`; entries `{id, level ≥ 1}`. Schema: unhide
-  `rituals`, `notes` + `affiliations` (add `ui.section`/`label`/`order` —
-  the chunk's only server-side change after step ½; watch
-  schema-serializer / data-contracts tests); plain string-row editors for
-  notes and affiliations.
+  `rituals`, `notes` + `affiliations` (add `ui.section`/`label`/`order`;
+  watch schema-serializer / data-contracts tests); plain string-row
+  editors for notes and affiliations.
   **Done when:** in-browser: add a ritual; add/edit/remove note and
   affiliation rows; PATCH round-trips + SSE live update.
   Design (catalog-picker design plan D31): the picker counts known
@@ -423,8 +461,12 @@ in-browser pass over the touched view (Playwright MCP, per the
   - The add row is `<label>Add weapon <select>…</select></label>` +
     `<button type="button">Add</button>`; Figma may want a different
     affordance (inline search, dialog) — check the source before restyling.
-  **Done when:** full-flow in-browser pass at common viewport sizes,
-  including the equipment section with three-plus weapons stored.
+  _Folded in 2026-12-28 at the bug triage:_
+  - NB-53: a dashboard card without a portrait shows a real placeholder
+    instead of a broken image.
+  - NB-54: the home link is named by its purpose, not "Ahani home icon".
+  **Done when:** NB-53 and NB-54 are resolved; full-flow in-browser pass
+  at common viewport sizes, including the equipment section with three-plus weapons stored.
 - **Step 6 — Close-out.** Formal E2E scenario: create a fresh character via
   UI → add weapon → see it in the slot dropdown → assign to main-hand →
   derived values update → add a trait → registry-driven outputs (per-slot
@@ -434,7 +476,8 @@ in-browser pass over the touched view (Playwright MCP, per the
   relied on). Update `AGENTS.md` where
   touched surfaces changed; refresh repo memory. Roadmap Chunk I row → ✅;
   flip the pointer note in `phase6-plan.md`; re-confirm sibling parity
-  (decision 12); sweep the references list below.
+  (decision 12); sweep the references list below. Next is Chunk J.0, the
+  architecture review in `phase6-plan.md`, not Chunk J.
   **Done when:** `STUB_COMPONENTS` is exactly
   `["effect-list", "tradition-list"]`; all bookkeeping lands in one commit.
 
@@ -442,8 +485,9 @@ in-browser pass over the touched view (Playwright MCP, per the
 
 - `npm run typecheck` clean; `npm test` green at every step.
 - Per-step in-browser gates above; step 6 runs the end-to-end scenario.
-- No server behavior change except step ½ (engine + validator fixes) and
-  the step-4 schema unhide — data-contracts tests confirm.
+- No server behavior change except step ½ (engine + validator fixes),
+  step 3½ (field rules) and step 4 (schema unhide, ritual limit) —
+  data-contracts tests confirm.
 - Grep gate at close-out: no `[component-name]`-style stub renders remain
   for player-editable fields; `STUB_COMPONENTS` matches the step-6 target.
 
@@ -467,7 +511,8 @@ pointer to this plan.
 - [x] Step 2 — Armor slots (2026-09-19)
 - [ ] _(prerequisite)_ [`catalog-picker-dialog-plan.md`](./catalog-picker-dialog-plan.md) — opened 2026-09-19
 - [ ] Step 3 — Traits & talents pickers _(flips with the prerequisite)_
+- [ ] Step 3½ — Field rules: NB-48, NB-62, NB-88, NB-93
 - [ ] Step 4 — Rituals picker + notes/affiliations editors
 - [ ] Step 4½ — Portrait re-crop on the sheet + crop / pan-zoom math fix
-- [ ] Step 5 — Styling & usability pass
+- [ ] Step 5 — Styling & usability pass, NB-53, NB-54
 - [ ] Step 6 — Close-out

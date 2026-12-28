@@ -499,6 +499,7 @@ Replaces the original Step 0 / Step 5 outline.
 | H.4   | Tracker & bookkeeping reconciliation                         | ✅ Done (2026-09-01)  |
 | H.5   | Contract docs: data-contracts & sibling integration          | ✅ Done (2026-09-01)  |
 | I     | Catalog-driven client pickers (closes the usability gap)     | 🔄 In progress (resumed 2026-09-16) — [phase6-chunkI-plan.md](../.github/plans/phase6-chunkI-plan.md) |
+| J.0   | Architecture review & hardening (gate for J and Phase 7)     | ⏳ Not started — [phase6-plan.md](../.github/plans/phase6-plan.md) Chunk J.0 |
 | J     | Real-data engine test suite                                  | ⏳ Not started        |
 
 > **Status (2026-09-01): Chunk H complete — engine-complete, phase open.**
@@ -519,6 +520,14 @@ Replaces the original Step 0 / Step 5 outline.
 > router, leak-free sheet teardown; plan archived at
 > [done/client-component-lifecycle-plan.md](../.github/plans/done/client-component-lifecycle-plan.md)).
 > Chunk I resumes at step ½ / step 1.
+>
+> **Update (2026-12-28): Chunk J.0 added.** About half of the open bugs
+> trace back to six early design gaps, so an architecture review runs
+> between Chunks I and J: a read-only review first, then the approved fixes
+> in their own plan. It comes after Chunk I, when every way of editing a
+> character exists, and before Chunk J locks engine output in tests and
+> Phase 7 adds a second writer. Chunk I also gained step 3½, which makes
+> the server check the values inside a write.
 
 ### Chunk A Deliverables (done)
 
@@ -592,6 +601,10 @@ Discord bot.
 [bot-integration.md](bot-integration.md),
 [data-contracts.md](data-contracts.md)
 
+**Blocked by:** Phase 6 Chunk J.0, for its storage fixes (NB-87, NB-90,
+NB-91, NB-92) and its write-conflict policy (NB-60). The bot writes
+characters and reads `data/index.json` directly.
+
 ### Addon Integration
 
 - [ ] `GET /api/v1/characters/:id/export/addon` — export endpoint
@@ -640,17 +653,19 @@ Discord bot.
 - [ ] SSE reconnection improvements: `Last-Event-ID` support, event IDs
       (see NB-64: explicit reconnect, refetch on open, "live updates off"
       state)
-- [ ] Concurrency and freshness hardening for character writes: choose a
-      lost-update policy (NB-60, NB-61, NB-62, NB-63), serialize client
-      PATCHes (NB-65), live card refresh in an open picker dialog (NB-67)
-      with the list-containment check it needs (NB-66)
+- [ ] Concurrency and freshness hardening for character writes: whatever
+      the traits-picker plan (NB-65, NB-66, NB-67) and Phase 6 Chunk J.0
+      (the lost-update policy, NB-60 with NB-62) leave open. Server-side XP
+      pricing (NB-63) stays an accepted risk under ADR-003.
 - [ ] Character export/import UI: "Export for Addon" button, "Update from
       Addon" text area
 - [ ] Startup index verification: compare `index.json` against actual files
-      in `data/characters/`
+      in `data/characters/` _(moved forward to Phase 6 Chunk J.0: today a
+      damaged index is replaced with an empty one, NB-92)_
 - [ ] Static data endpoints: `/api/v1/spells`, `/api/v1/rituals`, etc.
       (for addon build script)
 - [ ] GitHub Actions CI: run `npm run typecheck` and `npm test` on push
+      _(NB-58; moved forward, required before Phase 6 Chunk J.0)_
 - [ ] **Weapon-slots UI: replace `<select>` with clickable weapon cards
       (Chunk-D follow-up).** Each populated slot shows the weapon as a
       card (name, damage, qualities, art). Clicking a card opens a
@@ -688,8 +703,8 @@ Discord bot.
       weapon-slots parity item above.
 - [ ] **DM `effect-list` editor for `character.effects[]`.** The field
       stays `ui.hidden` and stubbed after Chunk I; DM-side effect
-      injection requires raw API calls. Design it together with the NB-35
-      RawEffect lifecycle decision.
+      injection requires raw API calls. Build it on the NB-35 RawEffect
+      lifecycle decision, which Phase 6 Chunk J.0 takes.
 - [ ] **Affiliations as world entities.** Chunk I ships plain string rows;
       the intended end state is entity-backed affiliations (DM-curated
       organizations with semantics), which needs its own data model.
@@ -895,19 +910,15 @@ correctness is already ensured; these are tightening passes.
 These items are client-only, require DOM testing infrastructure, or are UX
 polish that doesn't affect server correctness.
 
-- [ ] Client-Side Validation Redesign — the existing client validation
-      system (`public/validation/`) was designed for a nested, client-side
-      duplicate of the server schema. It cannot work with the flat-key schema
-      served by `GET /api/v1/schema`: `engine.mjs` walks a nested schema
-      tree, `ui.mjs` (FormValidator) builds nested objects via `deepMerge()`
-      with `DEFAULT_CHARACTER`, and `rpgValidators` are functions (not
-      JSON-serializable). ~60% of engine.mjs + ui.mjs is commented-out
-      scaffolding. Current workaround: HTML5 constraint validation + manual
-      JS budget check + server-side `validateCharacterCreation()`.
-      Tasks: delete duplicate `public/validation/schema.mjs`, redesign
-      `validation/engine.mjs` + `validation/ui.mjs` for flat-key served
-      schema, design cross-field RPG validation (budget, defense, etc.),
-      add proper inline error display.
+- [ ] Client-side validation — the old system (`public/validation/`) was
+      built for a nested copy of the server schema, cannot work with the
+      flat-key schema served by `GET /api/v1/schema`, and nothing imports
+      it. The catalog-picker plan's step 6 deletes it (NB-57) and shows
+      server errors beside their fields at creation (NB-68). The form
+      relies on HTML5 constraints, a manual budget check and the server.
+      What remains here: the same field-level error display on the
+      character sheet, and live feedback for cross-field rules if the
+      creation preview endpoint does not cover it.
 - [ ] Creation View UX Bugs (7 items from Session 3 smoke test) — input
       value not auto-selected on click, tab navigation broken, primary
       attributes should not default to 5 (sum=40 fails validation but passes

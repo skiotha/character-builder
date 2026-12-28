@@ -19,7 +19,7 @@ recorded 2026-12-22 (see "Step-3c decisions"): 3c splits into 3c-i – 3c-iv
 and a units step 3d joins it. Step 3, including 3e (NB-79), done
 2026-12-22. Step 4 (traits picker) runs in its own plan,
 [`catalog-picker-traits-plan.md`](./catalog-picker-traits-plan.md)
-(split 2026-12-22; decisions S4-1 – S4-14 there). This plan blocks
+(split 2026-12-22; decisions S4-1 – S4-21 there). This plan blocks
 [`phase6-chunkI-plan.md`](./phase6-chunkI-plan.md) step 3, which is now a
 pointer here.
 **Owner:** user (design authority + catalog authoring) + agent
@@ -1502,13 +1502,14 @@ revisited during planning of their owning steps, not deferred to close-out.
 - **Step 4 — Traits picker (view mode).** _Split out 2026-12-22_ into
   its own plan,
   [`catalog-picker-traits-plan.md`](./catalog-picker-traits-plan.md),
-  which owns the scope, the decisions (S4-1 – S4-18), the fixtures for
+  which owns the scope, the decisions (S4-1 – S4-21), the fixtures for
   the resolved-output check (review follow-up 7) and the gate. It runs
   as eleven sub-steps: 4a-i-a – 4a-i-c server write path (NB-85,
   NB-61 / NB-84, NB-86), 4a-ii-a – 4a-ii-b client freshness and
-  queue (NB-65 as the gate, `getQualities()`), 4b-i – 4b-ii the
-  picker model and caller (NB-66), 4c-i – 4c-ii the D22 sheet card,
-  4d-i public payloads and stream recovery (NB-83, NB-82, NB-64), and
+  queue (NB-65 as the gate, `getQualities()`; router NB-52, NB-55),
+  4b-i – 4b-ii the picker model and caller (NB-66), 4c-i – 4c-ii the D22
+  sheet card, 4d-i public payloads, access and stream recovery (NB-83,
+  NB-89, NB-82, NB-64), and
   4d-ii live balance (S3-1 / S3-2, NB-67) and the step gate. The
   former text of this step, amended by that plan's drift table, and the
   non-blocking Term-markers task moved there; implied Resolute (3c-iv)
@@ -1574,7 +1575,10 @@ revisited during planning of their owning steps, not deferred to close-out.
   input stays editable at creation. Also fold in NB-56 (folded
   2026-12-22): the creation form sources from the client
   `DEFAULT_CHARACTER`, which still has the pre-Chunk-D `combat` shape and
-  `schemaVersion: 1`.
+  `schemaVersion: 1`. And fold in NB-57 (folded 2026-12-28): delete
+  `public/validation/`, which nothing imports, together with
+  `public/utils/merge.mjs` and `MAX_EXP`, which only it uses. The form's
+  error display comes from NB-68, not from that code.
   **Done when:**
   in-browser: create with 2 novice + 1 adept → POST 201, sheet shows
   unspent 0 and the three traits; mixed trait / boon spending uses the same
@@ -1589,9 +1593,10 @@ revisited during planning of their owning steps, not deferred to close-out.
   talents part of creation parity done (the "remember / recall" and
   "multi-pick" items were added 2026-10-24), narrow the preview-endpoint item's wording; `docs/architecture.md`
   mentions `catalog-dialog.mjs`; reconcile the review follow-ups with their
-  step decisions and the XP-transition gate, and each of `NB-60` – `NB-68`
-  (fixed, denied, re-deferred in its tracker, or given a roadmap home —
-  S3-5); sweep the References list
+  step decisions and the XP-transition gate, and **every open entry in the
+  four trackers** (fixed, denied, scheduled in a named step, or left with
+  the trigger it waits for — S3-5; widened 2026-12-28 from `NB-60` –
+  `NB-68`, which missed everything filed later); sweep the References list
   below; update repo memory with the picker recipe.
   **Done when:** `npm run typecheck`
   + `npm test` green; grep gate: no `data-action="trait-add"` /
