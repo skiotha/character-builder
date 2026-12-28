@@ -20,6 +20,7 @@ import {
 import { getTopic } from "#models/reference";
 
 import { makeCharacter, makePrimaryAttributes } from "./helpers/fixtures.mts";
+import { CHARACTER_SCHEMA } from "#models/character";
 import { BASE_WEAPONS } from "./helpers/registry.mts";
 
 import type { ValidationError } from "#types";
@@ -527,6 +528,38 @@ describe("validateCharacterUpdate", () => {
     );
     assert.equal(result.errors.length, 1);
     assert.equal(result.errors[0]!.code, "FORBIDDEN");
+  });
+
+  it("rejects an update without a value on every writable path", async () => {
+    // No merge after validation drops `undefined` any more (NB-84), so this
+    // check alone keeps a missing value from erasing the stored field. The
+    // walk keeps typeless nodes, which `getWritableFieldPaths` skips.
+    const paths: string[] = [];
+    (function walk(node: object, prefix: string): void {
+      for (const [key, child] of Object.entries(node)) {
+        if (!child || typeof child !== "object" || Array.isArray(child)) {
+          continue;
+        }
+        const path = prefix ? `${prefix}.${key}` : key;
+        paths.push(path);
+        walk(child, path);
+      }
+    })(CHARACTER_SCHEMA, "");
+
+    for (const role of ["owner", "dm"]) {
+      const writable = paths.filter((path) => isFieldWritable(path, role));
+      assert.ok(writable.includes("location"), role);
+      for (const field of writable) {
+        for (const operation of ["set", "increment", "push"] as const) {
+          const result = await validateCharacterUpdate(
+            [{ field, value: undefined, operation }],
+            baseChar,
+            role,
+          );
+          assert.equal(result.character, null, `${role} ${operation} ${field}`);
+        }
+      }
+    }
   });
 
   // NOTE: push of a single trait *object* (not an array) is rejected by

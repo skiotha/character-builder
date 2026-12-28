@@ -460,6 +460,13 @@ a column names an item.
   >   Its status now records S4-9's acceptance under ADR-003.
   > - **Docs:** architecture §4.2's PATCH flow showed a permission
   >   middleware the route never had; removed while redrawing it.
+  > - **Follow-up after the commit (2026-12-28).** No merge after
+  >   validation drops `undefined` any more, so `validation.test.mts` now
+  >   checks that an update without a `value` is rejected on every
+  >   writable path. Checking that turned up NB-62's integrity side:
+  >   `increment` and `push` validate only the operand, so they can store
+  >   what a `set` is refused (a primary of 20, a 22-character name, an
+  >   array in `location`). NB-62 records it; still deferred.
 
 - **4a-i-c — Catalog-id uniqueness.** Decisions S4-9, S4-15. Tests
   only; no browser check.

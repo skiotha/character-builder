@@ -91,7 +91,8 @@ when the designer changes the loop.*
 - **Engine.** Validates the per-attribute range and the exact-80 budget on
   every write. The player-authored base (`attributes.primary`) is **never**
   mutated by the engine.
-- **Where.** Range: `src/models/character.mts`; budget:
+- **Where.** Range: `src/models/character.mts` (gap: a PATCH `increment`
+  checks only its operand, so it can store a value above 15, NB-62); budget:
   `rpgValidators.attributePointsValid` in `src/models/character.mts`,
   fired through the cross-field pass at creation and on the merged-update
   pass in `src/models/validation.mts`; base-never-mutated: ADR-015 §3e.
