@@ -881,9 +881,9 @@ Discovered during Phase 3 Session 4. Moved from `deferred-tasks.md` §4.
 Deferred from Phase 5 Session 4.5 (ADR-013 implementation). Functional
 correctness is already ensured; these are tightening passes.
 
-- [ ] Tighten `handleUploadPortrait` payload — currently passes the full
-      character object to `updateCharacter`, which rolls back every change
-      made while the upload was running (NB-61). Narrow the call to
+- [x] Tighten `handleUploadPortrait` payload — it passed the full
+      character object to `updateCharacter`, which rolled back every change
+      made while the upload was running (NB-61). The call is now
       `{ portrait: { path, status } }`; storage stamps `lastModified`.
 - [ ] Add `no-restricted-imports` lint rule for `#models/storage` — enforce
       ADR-013 carve-out at tooling level. Requires a lint config (ESLint or

@@ -1,7 +1,12 @@
+// Middleware authorizes the upload before the body arrives. Its character
+// snapshot is stale by the time the file is stored: patch only the upload
+// metadata so concurrent edits (including the crop) survive (NB-61).
+
 import { uploadPortrait } from "../lib/uploads.mts";
 import * as nagara from "#models";
 import { parseImage } from "../lib/multipart.mts";
 import { BodyTooLargeError } from "../lib/body.mts";
+
 import type { ServerResponse } from "node:http";
 import type { NagaraRequest } from "#types";
 
@@ -39,16 +44,9 @@ export async function handleUploadPortrait(
 
     const portraitPath = await uploadPortrait(characterId, stream, filename);
 
-    const charData = character as Record<string, Record<string, unknown>>;
-    (charData.portrait as Record<string, unknown>).path = portraitPath;
-    (charData.portrait as Record<string, unknown>).status = "uploaded";
-    (character as Record<string, unknown>).lastModified =
-      new Date().toISOString();
-
-    await nagara.updateCharacter(
-      characterId,
-      character as Record<string, unknown>,
-    );
+    await nagara.updateCharacter(characterId, {
+      portrait: { path: portraitPath, status: "uploaded" },
+    });
 
     res.writeHead(200);
     res.end(

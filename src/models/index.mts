@@ -1,3 +1,7 @@
+// Character mutation gate (ADR-013). Storage runs the supplied preparation
+// and recalc under the same per-character lock. Only committed mutations
+// reach subscribers.
+
 import { generateId, generateBackupCode } from "../lib/utils.mts";
 import * as storage from "./storage.mts";
 import { validateDmToken } from "#auth";
@@ -49,12 +53,20 @@ function requireService(): CharacterServiceDeps {
 
 // ── Mutations ───────────────────────────────────────────────────────
 
+function recalculateRecord(
+  character: Record<string, unknown>,
+): Record<string, unknown> {
+  const { recalc } = requireService();
+  return recalc(character as unknown as Character) as unknown as Record<
+    string,
+    unknown
+  >;
+}
+
 async function createCharacter(
   playerId: string,
   characterData: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const { recalc } = requireService();
-
   const stamped: Record<string, unknown> = {
     ...characterData,
     id: generateId(),
@@ -62,30 +74,29 @@ async function createCharacter(
     schemaVersion: 2,
   };
 
-  const recalculated = recalc(
-    stamped as unknown as Character,
-  ) as unknown as Record<string, unknown>;
-
   // No broadcast on create — there can be no subscribers for a brand-new id.
-  return await storage.saveCharacter(recalculated);
+  return await storage.saveCharacter(recalculateRecord(stamped));
 }
 
 async function updateCharacter(
   id: string,
   updates: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const { recalc, broadcast } = requireService();
-
-  const updated = await storage.updateCharacter(
-    id,
-    updates,
-    (c) =>
-      recalc(c as unknown as Character) as unknown as Record<string, unknown>,
-  );
-
+  const { broadcast } = requireService();
+  const updated = await storage.updateCharacter(id, updates, recalculateRecord);
   broadcast(id, updated);
-
   return updated;
+}
+
+/** Prepare a complete candidate on the locked read, or reject without side effects. */
+async function mutateCharacter<T extends storage.MutationDecision>(
+  id: string,
+  prepare: storage.PrepareMutation<T>,
+): Promise<T | null> {
+  const { broadcast } = requireService();
+  const result = await storage.mutateCharacter(id, prepare, recalculateRecord);
+  if (result?.character) broadcast(id, result.character);
+  return result;
 }
 
 async function deleteCharacterAsPlayer(
@@ -196,6 +207,7 @@ export {
   recoverCharacter,
   getAllCharacters,
   updateCharacter,
+  mutateCharacter,
   deleteCharacterAsPlayer,
   deleteCharacterAsDM,
 };

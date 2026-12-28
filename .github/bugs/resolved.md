@@ -328,6 +328,22 @@
 - **Fix:** both locales now use a flat `anyOf` group (ADR-015 §weapon-predicates). The matcher accepts short-only, light-only and both, and rejects weapons with neither. The parser rejects malformed groups, lint checks grouped qualities and the formatter shows `free; short or light weapons`. The separate Defense effect remains unchanged (NB-34).
 - **Status:** ✅ Resolved — 2026-12-22.
 
+### NB-61. Whole-snapshot write after an unlocked read clobbers concurrent edits to other fields
+- **Domain:** infra
+- **Where:** `src/routes/handleUpdateCharacter.mts` read the character before asynchronous validation, applied the updates to a clone and passed the **whole clone** to `updateCharacter`; `src/models/storage.mts` then merged that snapshot over the freshly read file under the lock. `src/routes/handleUploadPortrait.mts` did the same with the character its middleware read before the upload started.
+- **Impact:** two overlapping PATCHes to *different* fields could start from the same pre-image and the second to reach the lock would write its stale copy of the first one's field back. NB-60 is the separate same-field conflict. For a portrait upload the window was the whole upload: a trait bought meanwhile disappeared and its XP came back.
+- **Reproduction:** 2026-12-22, `startTestServer` with a temporary `DATA_DIR` and no artificial delay: an owner PATCH of `location` fired together with a DM PATCH of `experience.unspent`, 100 pairs, all answered 200, and all 100 lost one of the two values. Portrait: a PATCH adding a trait and charging 10 XP, sent while the upload body was held open, answered 200; after the upload finished `traits` was `[]` and `unspent` was back at 50.
+- **Fix:** `mutateCharacter` runs role selection, application and validation on a single fresh read under the storage lock. A queued write sees the preceding commit before checking merged rules. The upload writes only `portrait.path` and `portrait.status`. `test/character-mutations.test.mts` covers delayed validation, concurrent pairs, competing XP edits, index metadata and a purchase, crop and dimensions saved during an upload.
+- **Status:** ✅ Resolved — 2026-12-28.
+
+### NB-84. A partial `experience` PATCH can save more unspent XP than total XP
+- **Domain:** infra
+- **Where:** `src/models/validation.mts` `validateCharacterUpdate` used `applyFieldUpdate` (`src/models/schema-utils.mts`) to replace an object on `set`. `experienceCeilingValid` (`src/models/character.mts`) leaves missing operands to the leaf validators. `src/models/storage.mts` `updateCharacter` then deep-merged the snapshot, restoring the omitted sibling **after** validation.
+- **Impact:** the stored pair could violate ES §xp-ledger even with one writer. Locking alone (NB-61) does not make the validated and persisted values agree. This is a ceiling check, not server-side pricing (NB-63).
+- **Reproduction:** 2026-12-27, isolated `startTestServer`, owner starting at `{ total: 50, unspent: 50 }`. Setting `experience.unspent` to 60 returned 422 and left the pair unchanged. Setting `experience` to `{ unspent: 60 }` returned 200; GET then showed `{ total: 50, unspent: 60 }`. On 2026-12-28, `{ unspent: "60" }`, `{ total: null }`, `{ total: 30, unspent: 30 }` and `[]` also persisted via the parent.
+- **Fix:** partial object writes retain siblings before merged validation. The ceiling and both XP leaf schemas check the same candidate passed to recalc without a replay or second merge. A rejected batch does not stamp, recalculate, publish or broadcast. Tests cover both omitted siblings, malformed operands, mixed batches and a valid queued follow-up. Other parent fields are tracked in NB-88.
+- **Status:** ✅ Resolved — 2026-12-28.
+
 ### NB-85. GET can report a missing character during a write
 - **Domain:** infra
 - **Where:** `src/models/storage.mts` `writeCharacterFile` and `_saveCharacterUnlocked` wrote directly to the live JSON file. Readers do not take the write lock. `getCharacter` mapped every read or parse failure to `null`; `src/middleware/characterPermissions.mts` turned that into a 404.

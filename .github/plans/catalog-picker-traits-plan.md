@@ -3,8 +3,8 @@
 **Status:** active (2026-12-22). Split out of step 4 of
 [`catalog-picker-dialog-plan.md`](./catalog-picker-dialog-plan.md) at the
 step-4 readiness review; decisions S4-1 – S4-18 below, amended again
-2026-12-27 after checking the write path. Sub-step 4a-i-a is done;
-4a-i-b is next.
+2026-12-27 after checking the write path. Sub-steps 4a-i-a and 4a-i-b
+are done; 4a-i-c is next.
 **Owner:** user (design authority, reviews every sub-step in the browser,
 commits) + agent (implementation, browser checks)
 **Session note:** sessions start cold. This file is the hand-off for
@@ -432,6 +432,35 @@ a column names an item.
     its XP charge, as do the latest portrait crop and dimensions.
   - NB-61 and NB-84 move to `resolved.md`. Typecheck and tests green.
 
+  > ✅ **Completed 2026-12-28.** Divergences from the text above:
+  > - **One locked primitive for every write.** Storage's
+  >   `mutateCharacter(id, prepare)` (exposed through `#models` with
+  >   recalc and broadcast bound) runs `prepare` on the fresh locked
+  >   read. `updateCharacter(id, partial)` (portrait upload, recover) is
+  >   now a thin wrapper over it, so there is one stamp, recalc and index
+  >   path. `validateCharacterUpdate` returns the candidate as
+  >   `character`, or `null` when any update failed.
+  > - **Partial objects merge in `applyFieldUpdate`.** A `set` of a plain
+  >   object onto a plain object deep-merges (arrays replace), via a
+  >   `mergeFieldValue` helper shared with `deepMerge`. This is the merge
+  >   the old post-validation `deepMerge` used to do, moved before the
+  >   validation.
+  > - **XP leaf rules on parent writes (widened with the user).** On the
+  >   unmodified API, `experience = { unspent: "60" }`, `{ total: null }`,
+  >   `{ total: 30, unspent: 30 }` and `[]` all returned 200 and were
+  >   stored. The merged pass now re-runs both XP leaf schemas whenever
+  >   the batch touches `experience`. The same gap for other parent
+  >   objects (`background = { age: -1 }` stored −1) is filed as NB-88,
+  >   deferred.
+  > - **Two pre-existing bugs filed, deferred at the user's choice:**
+  >   NB-89 (an owner PATCH still edits a soft-deleted character that GET
+  >   answers 404 for) and NB-90 (concurrent writes to *different*
+  >   characters can publish an older `index.json` last).
+  > - **NB-60 re-described.** Its "Where" pointed at the old storage merge.
+  >   Its status now records S4-9's acceptance under ADR-003.
+  > - **Docs:** architecture §4.2's PATCH flow showed a permission
+  >   middleware the route never had; removed while redrawing it.
+
 - **4a-i-c — Catalog-id uniqueness.** Decisions S4-9, S4-15. Tests
   only; no browser check.
   1. **NB-86, duplicate ids:** `checkTraits`, `checkTalents` and
@@ -824,7 +853,7 @@ column (it cites the roadmap item).
 ## Progress
 
 - [x] 4a-i-a — Character files and stamps: NB-85
-- [ ] 4a-i-b — Locked character mutations: NB-61, NB-84, portrait upload
+- [x] 4a-i-b — Locked character mutations: NB-61, NB-84, portrait upload
 - [ ] 4a-i-c — Catalog-id uniqueness: NB-86
 - [ ] 4a-ii-a — Client freshness and queue core: NB-65 gate,
   `getQualities()`

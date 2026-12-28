@@ -178,6 +178,8 @@ export interface ValidationResult {
 }
 
 export interface UpdateValidationResult {
+  /** Complete candidate to persist, or null if any update failed. */
+  character: Record<string, unknown> | null;
   validUpdates: FieldUpdate[];
   errors: ValidationError[];
 }

@@ -1,4 +1,4 @@
-import { setNestedValue, getNestedValue } from "./traversal.mts";
+import { setNestedValue, getNestedValue, mergeFieldValue } from "./traversal.mts";
 
 import { CHARACTER_SCHEMA } from "./character.mts";
 import { SERVER_CONTROLLED_FIELDS } from "./validation.mts";
@@ -353,7 +353,9 @@ export function applyFieldUpdate(
 
   switch (operation) {
     case "set":
-      current[lastKey] = value;
+      current[lastKey] = mergeFieldValue(current[lastKey], value, {
+        skipUndefined: true,
+      });
       break;
     case "increment":
       current[lastKey] =

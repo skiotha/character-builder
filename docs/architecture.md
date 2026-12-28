@@ -168,6 +168,7 @@ Calculates derived character stats from primary attributes and active effects.
 The domain layer (`src/models/index.mts`) is the single entry point for character mutations and the canonical place to read characters. It owns cross-cutting invariants — merge semantics, derived recalculation and SSE broadcast — that handlers used to do ad-hoc; the per-character write lock sits one layer down in storage (§3.7). See [ADR-013](decisions/013-domain-layer-mutation-gate.md).
 
 - Handlers translate HTTP into domain calls and back; they never reach past the domain layer.
+- `mutateCharacter(id, prepare)` hands `prepare` the character freshly read under the storage lock. `prepare` returns the complete candidate to persist, or `character: null` with its diagnostics to write nothing. The PATCH handler derives the role and validates there, so a queued request sees the commit before it. `updateCharacter(id, partial)` is the trusted shortcut (the portrait upload writes only `portrait.path` and `portrait.status`). Only committed mutations are recalculated and broadcast.
 - Storage (below) is internal — outside `src/models/` and the explicit `src/lib/backup.mts` carve-out, no module imports from `#models/storage`.
 - Transport-adjacent dependencies (`#sse`, `#rules`) are wired into the domain layer via a `createCharacterService({ recalc, broadcast, broadcastDeleted })` factory at app startup, keeping `models/` free of transport knowledge.
 
@@ -180,8 +181,8 @@ File-based JSON persistence with an in-memory index. Internal CRUD module called
 - Index is loaded into memory at startup, kept in sync on writes
 - Every file storage writes (a character file or `index.json`) is published whole: staged as a unique sibling `.tmp` file, then renamed over the destination (retried briefly on Windows, which refuses to replace a file a reader holds open). Readers take no lock and see the old or the new file, never a partial one. A failed publication removes the staged file and keeps the old one. Each file is published on its own; no transaction spans a character file and the index. Backup restore still writes live files directly (NB-87)
 - `getCharacter` returns `null` only when no file exists. Any other read or parse failure throws `StorageError`; handlers answer it with 500, never 404 or 400 (NB-85)
-- `updateCharacter` stamps `lastModified` with the later of now and the stored stamp + 1 ms, so it strictly increases per character even if the server clock steps back
-- Per-character write lock serializes concurrent writers to the same file: it covers the final read-merge-write inside `updateCharacter`, not the PATCH handler's earlier read and validation (NB-61), and it does not prevent lost updates (NB-60)
+- `mutateCharacter` stamps `lastModified` with the later of now and the stored stamp + 1 ms, so it strictly increases per character even if the server clock steps back
+- Per-character write lock serializes concurrent writers to the same file, from the fresh read through validation, publication and index maintenance; the candidate is persisted as validated, never merged again. It does not prevent same-field lost updates (NB-60)
 - Backup system: snapshot-based, stored in `data/backups/`
 
 ### 3.8 SSE (Server-Sent Events)
@@ -273,15 +274,13 @@ Response: 201 { character }
 Client (browser)
   │ PATCH /api/v1/characters/:id  { updates: [...] }
   ▼
-middleware: withCharacterPermissions
-  │ load character → determine role
-  ▼
 handleUpdateCharacter
-  │ validate each update against schema + role
-  │ apply valid updates → recalculate derived fields
+  │ parse body (outside the lock)
   ▼
-storage.updateCharacter
-  │ deep merge → write file → update index if metadata changed
+mutateCharacter  ── per-character write lock ──
+  │ fresh read → role from that read (404 / 403)
+  │ apply updates to a clone → validate the merged candidate (422 writes nothing)
+  │ stamp → recalculate derived fields → write file → update index if metadata changed
   ▼
 sse.broadcastToCharacter
   │ push updated character to all connected SSE clients

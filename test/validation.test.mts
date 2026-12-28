@@ -649,6 +649,42 @@ describe("validateCharacterUpdate", () => {
     assert.ok(result.errors.length > 0);
   });
 
+  it("applies XP leaf constraints to parent writes as well as dotted paths", async () => {
+    for (const value of [
+      { unspent: "60" },
+      { total: null },
+      { total: 30, unspent: 30 },
+      { unspent: 0.5 },
+      [],
+    ]) {
+      const result = await validateCharacterUpdate(
+        [{ field: "experience", value }],
+        makeCharacter(),
+        "owner",
+      );
+      assert.ok(result.errors.length > 0, JSON.stringify(value));
+      assert.equal(result.character, null);
+    }
+  });
+
+  it("keeps earlier edits under a partial object and replaces nested arrays", async () => {
+    const original = makeCharacter({ background: { notes: ["Old"] } });
+    const result = await validateCharacterUpdate(
+      [
+        { field: "experience.total", value: 70 },
+        { field: "experience", value: { unspent: 65 } },
+        { field: "background", value: { notes: [] } },
+      ],
+      original,
+      "owner",
+    );
+    assert.deepEqual(result.errors, []);
+    assert.ok(result.character);
+    assert.deepEqual(result.character.experience, { total: 70, unspent: 65 });
+    assert.deepEqual(result.character.background, makeCharacter().background);
+    assert.deepEqual(original.experience, { total: 50, unspent: 50 });
+  });
+
   it("accepts raising total and unspent together (a DM XP grant)", async () => {
     const result = await validateCharacterUpdate(
       [

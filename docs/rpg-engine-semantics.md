@@ -487,6 +487,11 @@ when the designer changes the loop.*
   cross-field pass (`validateCharacterCreation` and the merged-update pass
   in `validateCharacterUpdate`, `src/models/validation.mts`);
   non-negativity: `validateRPGRules` in `src/models/schema-utils.mts`.
+  On a PATCH the check runs on the merged candidate built from the
+  character freshly read under the write lock: a partial `experience`
+  object keeps its stored sibling, both leaf schemas re-run on that pair,
+  and the same candidate is persisted (`mutateCharacter`,
+  `src/models/storage.mts`).
   Client pricing, the refund cap and the creation draft:
   `public/utils/xp.mjs` (`traitDelta`, `talentDelta`, `clampRefund`,
   `applyDelta`, `draftExperience`). Not enforced server-side: pricing and

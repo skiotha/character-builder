@@ -10,17 +10,10 @@
 ## MEDIUM — Address during current work
 
 ### NB-60. PATCH has no concurrency control — a stale client write silently wins
-- **Where:** `src/routes/handleUpdateCharacter.mts` (the request carries no precondition), `src/models/storage.mts` `updateCharacter` (merges under the write lock, compares no version), `public/api.mjs` `patchCharacter` (sends none). ADR-013's non-goals defer lost-update prevention as "tracked separately"; this entry is that tracker.
-- **Impact:** A `set` PATCH overwrites its field whatever the field holds now. The catalog picker sends an absolute `experience.unspent` computed from the client's copy, so a DM or other-tab change between that copy and the save (e.g. the bot's `/dm-xp`) is silently erased; the same goes for whole-array writes (`traits`, `talents`, `equipment.weapons`). The write lock prevents file corruption only (ADR-013).
-- **Fix when scoped:** choose a policy together with NB-61 / NB-62 / NB-65: (a) accept under ADR-003 (small trusted userbase) with client-side save-time re-checks; (b) relative updates for numeric fields (needs NB-62); (c) an optimistic precondition (`lastModified` in the body or `If-Match`, 409 on mismatch, client reload-and-retry UX).
-- **Status:** ⚠️ Open — confirmed by reading 2026-12-19 (no version check anywhere on the PATCH path). Policy not chosen; the picker plan's review follow-up 2 carries the decision.
-
-### NB-61. Whole-snapshot write after an unlocked read clobbers concurrent edits to other fields
-- **Where:** `src/routes/handleUpdateCharacter.mts` reads the character (`getCharacter`), validates asynchronously (catalog-reference checks await cached loads), applies the updates to a clone and passes the **whole clone** to `updateCharacter`; `src/models/storage.mts` `updateCharacter` then `deepMerge`s that snapshot over the freshly read file inside the per-character lock. `src/routes/handleUploadPortrait.mts` does the same with the character its middleware read before the upload started.
-- **Impact:** the lock serializes the final read-merge-write, not the handler's earlier read. Two overlapping PATCHes to *different* fields (a DM `experience.total` and an owner `location`) can start from the same pre-image, and the second to reach the lock writes its stale copy of the first one's field back. NB-60 is the same-field conflict; this one bites even when the clients touch disjoint fields. It is not rare: whenever two PATCHes overlap, one change is lost. For a portrait upload the window is the whole upload: a trait bought meanwhile disappears and its XP comes back. The docs that credit the domain layer with "the write lock" (AGENTS.md, architecture.md, ADR-013's layer table) were amended 2026-12-19 to say what the lock covers.
-- **Reproduction:** 2026-12-22, `startTestServer` with a temporary `DATA_DIR` and no artificial delay: an owner PATCH of `location` fired together with a DM PATCH of `experience.unspent`, 100 pairs, all answered 200, and all 100 lost one of the two values. Portrait: a PATCH adding a trait and charging 10 XP, sent while the upload body was held open, answered 200; after the upload finished `traits` was `[]` and `unspent` was back at 50.
-- **Fix when scoped:** read, validate and apply inside the write lock. Replaying the already-validated `updates` onto a fresh copy is not enough: two changes that are each valid alone can break a merged rule together (the XP ceiling, the exact-80 attribute budget). The portrait handler writes only `portrait.path` and `portrait.status`.
-- **Status:** ⚠️ Open — reproduced 2026-12-22. Fix scheduled in the traits-picker plan's step 4a-i-b.
+- **Where:** `src/routes/handleUpdateCharacter.mts` (the request carries no precondition), `src/models/storage.mts` `mutateCharacter` (compares no version), `public/api.mjs` `patchCharacter` (sends none).
+- **Impact:** A `set` PATCH overwrites its field whatever the field holds now. The catalog picker sends an absolute `experience.unspent` computed from the client's copy, so a DM or other-tab change between that copy and the save (e.g. the bot's `/dm-xp`) is silently erased; the same goes for whole-array writes (`traits`, `talents`, `equipment.weapons`). Locked validation preserves disjoint edits (NB-61), not conflicting writes to the same field.
+- **Fix when scoped:** relative updates for numeric fields (needs NB-62) or an optimistic precondition (`lastModified` in the body or `If-Match`, 409 on mismatch, client reload-and-retry UX).
+- **Status:** ⚠️ Open — confirmed by reading 2026-12-19. Accepted for the picker under ADR-003 with client-side save-time re-checks (NB-65).
 
 ### NB-82. A signed-in player gets a 403 on another character's live stream
 - **Where:** `src/routes/handleStreamCharacter.mts` — a `playerId` that is not the owner's is refused; `public/sse/characterStream.mjs` always sends the stored player token.
@@ -34,13 +27,6 @@
 - **Fix when scoped:** strip every path the role may not read, derived from the schema rather than a second list, wherever `sanitizeCharacterForRole` is used. Then check that the public sheet still renders with those fields missing.
 - **Status:** ⚠️ Open — confirmed 2026-12-22 by running the sanitizer for the public role and reading the components; not checked in the browser. Scheduled in the traits-picker plan's step 4d-i before opening the stream to signed-in non-owners (NB-82).
 
-### NB-84. A partial `experience` PATCH can save more unspent XP than total XP
-- **Where:** `src/models/validation.mts` `validateCharacterUpdate` uses `applyFieldUpdate` (`src/models/schema-utils.mts`) to replace an object on `set`. `experienceCeilingValid` (`src/models/character.mts`) leaves missing operands to the leaf validators. `src/models/storage.mts` `updateCharacter` then deep-merges the snapshot, restoring the omitted sibling **after** validation.
-- **Impact:** the stored pair can violate ES §xp-ledger even with one writer. Locking alone (NB-61) does not make the validated and persisted values agree. This is a ceiling check, not server-side pricing (NB-63).
-- **Reproduction:** 2026-12-27, isolated `startTestServer`, owner starting at `{ total: 50, unspent: 50 }`. Setting `experience.unspent` to 60 returned 422 and left the pair unchanged. Setting `experience` to `{ unspent: 60 }` returned 200; GET then showed `{ total: 50, unspent: 60 }`.
-- **Fix when scoped:** construct the candidate with the stored siblings before merged validation. Persist that same candidate after stamping and recalc, without another merge. Cover both omitted siblings, valid partial updates and a mixed batch.
-- **Status:** ⚠️ Open — reproduced 2026-12-27. Scheduled alongside NB-61 in the traits-picker plan's step 4a-i-b.
-
 ### NB-86. Duplicate catalog ids can stack learned effects or make weapon selection ambiguous
 - **Where:** `src/models/reference-validation.mts` `checkTraits`, `checkTalents` and `checkWeapons` validate each entry independently. The equipment picker excludes owned ids, but that is a client convention only.
 - **Impact:** repeated learned entries can stack grants. A queued removal or slot assignment by weapon id cannot distinguish two copies. The planned queue must not use a shifting array index as identity either.
@@ -49,6 +35,24 @@
 - **Status:** ⚠️ Open — reproduced for traits and weapons. Scheduled in the traits-picker plan's step 4a-i-c, before the client queue.
 
 ## DEFERRED — Track for later, not currently scoped
+
+### NB-88. Parent-object PATCH skips nested field constraints
+- **Where:** `src/models/validation.mts` `validateCharacterUpdate` checks the submitted field and affected cross-field hooks, not each supplied descendant's schema. This is distinct from write permissions (NB-48).
+- **Impact:** the same input can be rejected as a leaf and persisted through its parent. On an isolated server, `background.age = -1` returned 422; `background = { age: -1 }` returned 200 and stored −1. An array also satisfies `typeof value === "object"`. XP now checks both merged leaves separately (NB-84).
+- **Fix when scoped:** validate supplied descendants of object writes against their schemas, distinguishing arrays from objects and preserving nullable slots. Do not revalidate untouched recalc output. Coordinate with NB-48.
+- **Status:** ⏸️ Deferred — reproduced 2026-12-28; only XP addressed with NB-84.
+
+### NB-89. Owner PATCH can still edit a soft-deleted character
+- **Where:** `src/routes/handleUpdateCharacter.mts` checks ownership without the deletion check used by `src/middleware/characterPermissions.mts` for GET and portrait access.
+- **Impact:** after owner DELETE returned 200, the owner's GET returned 404 but PATCH returned 200 and persisted a new `location`. A stale sheet can thus edit a character no longer visible to the player.
+- **Fix when scoped:** settle the non-DM write policy for soft-deleted characters and apply it to the locked read, including a write queued behind deletion. Check in-flight portrait uploads separately.
+- **Status:** ⏸️ Deferred — reproduced 2026-12-28; deletion policy unchanged.
+
+### NB-90. Concurrent writers to different characters can publish an older index last
+- **Where:** `src/models/storage.mts` `saveIndex` publishes one shared `index.json` under independent per-character locks.
+- **Impact:** a later rename of an earlier snapshot can roll back another character's index changes on disk. The in-memory index stays current until restart. In isolated storage, pausing A's index rename, renaming B to `Second` and then releasing A left `Second` in B's file but `Testara` in its index entry.
+- **Fix when scoped:** serialize index snapshot and publication across ids without serializing independent character files. Exercise reverse completion order, failed publication and restart.
+- **Status:** ⏸️ Deferred — reproduced 2026-12-28 with a gated `fs.rename`. Whole-file publication (NB-85) alone does not order snapshots.
 
 ### NB-87. Backup restore bypasses the storage write path
 - **Where:** `src/lib/backup.mts` `restoreCharacterBackup` (DM endpoint `POST /api/v1/backups/restore` in `src/app.mts`) copies the snapshot over the live character file with `fs.writeFile`.

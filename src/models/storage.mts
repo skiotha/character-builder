@@ -14,8 +14,8 @@
 //     makes a character file and the index change together.
 //   - `getCharacter` returns `null` only when no file exists; any other
 //     read or parse failure throws `StorageError`.
-//   - Writers to one character are serialized by the per-character write
-//     lock below; readers take no lock.
+//   - Writers to one character are serialized from the fresh read through
+//     validation, publication and index maintenance; readers take no lock.
 
 import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
@@ -236,24 +236,53 @@ function nextLastModified(stored: unknown): string {
   return new Date(stamp).toISOString();
 }
 
-/**
- * Merge `updates` into the stored character, optionally pass the result
- * through `transform` (e.g. derived-field recalc) before persisting,
- * and write to disk under the per-character write lock.
- *
- * Index metadata is rewritten only when one of the indexed fields
- * actually changes.
- */
+interface MutationDecision {
+  character: Record<string, unknown> | null;
+}
+
+type PrepareMutation<T extends MutationDecision> = (
+  current: Readonly<Record<string, unknown>>,
+) => T | Promise<T>;
+
+type Transform = (character: Record<string, unknown>) => Record<string, unknown>;
+
+/** Trusted partial writes use the same locked path as validated edits. */
 async function updateCharacter(
   id: string,
   updates: Record<string, unknown>,
-  transform?: (character: Record<string, unknown>) => Record<string, unknown>,
+  transform?: Transform,
 ): Promise<Record<string, unknown>> {
+  const result = await mutateCharacter(
+    id,
+    (current) => ({
+      character: deepMerge(current, updates, { skipUndefined: true }),
+    }),
+    transform,
+  );
+  if (!result) throw new Error("Character not found");
+  return result.character;
+}
+
+/**
+ * `null` means missing. A decision with `character: null` rejects the
+ * mutation and returns its diagnostics untouched. Otherwise stamp and
+ * transform that exact candidate, never merge it again (NB-61, NB-84).
+ * `prepare` must leave the original intact for the metadata comparison
+ * and must not enqueue another write to the same id.
+ */
+async function mutateCharacter<T extends MutationDecision>(
+  id: string,
+  prepare: PrepareMutation<T>,
+  transform?: Transform,
+): Promise<T | null> {
   return withWriteLock(id, async () => {
     const existing = await getCharacter(id);
-    if (!existing) throw new Error("Character not found");
+    if (!existing) return null;
 
-    let updated = deepMerge(existing, updates, { skipUndefined: true });
+    const decision = await prepare(existing);
+    if (!decision.character) return decision;
+
+    let updated = decision.character;
     updated.lastModified = nextLastModified(existing.lastModified);
 
     if (transform) {
@@ -270,16 +299,14 @@ async function updateCharacter(
       "deletedAt",
     ];
     const metadataChanged = metadataFields.some(
-      (field) =>
-        JSON.stringify((existing as Record<string, unknown>)[field]) !==
-        JSON.stringify((updated as Record<string, unknown>)[field]),
+      (field) => existing[field] !== updated[field],
     );
 
     if (metadataChanged) {
       await updateIndexMetadata(updated);
     }
 
-    return updated;
+    return { ...decision, character: updated };
   });
 }
 
@@ -402,11 +429,13 @@ async function _hardDeleteCharacterUnlocked(
   }
 }
 
+export type { MutationDecision, PrepareMutation };
 export {
   StorageError,
   saveCharacter,
   getCharacter,
   updateCharacter,
+  mutateCharacter,
   getCharactersByPlayer,
   findCharacterByNameAndCode,
   getAllCharacters,

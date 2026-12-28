@@ -1,12 +1,13 @@
-import type { ServerResponse } from "node:http";
+// Parse PATCH bodies before queueing. Authorization and validation depend
+// on the locked character, never on an earlier request snapshot (NB-61).
 
-import { StorageError, getCharacter, updateCharacter } from "#models";
+import { StorageError, mutateCharacter } from "#models";
 import { validateCharacterUpdate } from "#models/validation";
 import { validateDmToken } from "#auth";
-import { applyFieldUpdate } from "#models/schema-utils";
 import { sanitizeCharacterForRole } from "#models/sanitization";
 import { BodyTooLargeError, MAX_JSON_BODY, readBody } from "../lib/body.mts";
 
+import type { ServerResponse } from "node:http";
 import type { NagaraRequest } from "#types";
 
 export async function handleUpdateCharacter(
@@ -34,83 +35,40 @@ export async function handleUpdateCharacter(
       throw new Error("No updates provided");
     }
 
-    const character = await getCharacter(characterId);
-    if (!character) {
-      res.writeHead(404);
-      res.end(JSON.stringify({ error: "Character not found" }));
-
-      return true;
-    }
-
-    const userRole = isDM
-      ? "dm"
-      : (character as Record<string, unknown>).playerId === playerId
-        ? "owner"
-        : "public";
-
-    if (userRole === "public") {
-      res.writeHead(403);
-      res.end(JSON.stringify({ error: "Not authorized" }));
-
-      return true;
-    }
-
-    const { validUpdates, errors } = await validateCharacterUpdate(
-      updates,
-      character,
-      userRole,
-    );
-
-    if (errors.length > 0) {
-      if (!res.headersSent) {
-        res.writeHead(422);
-        res.end(
-          JSON.stringify({
-            error: "Some updates failed",
-            validUpdates,
-            errors,
-          }),
-        );
-
-        return true;
-      } else {
-        console.error("Headers already sent", {
-          url: req.url,
-          method: req.method,
-        });
+    const result = await mutateCharacter(characterId, async (character) => {
+      if (!isDM && character.playerId !== playerId) {
+        return { character: null, forbidden: true };
       }
-    }
+      return validateCharacterUpdate(updates, character, isDM ? "dm" : "owner");
+    });
 
-    let updatedCharacter = structuredClone(character);
-    for (const update of validUpdates) {
-      applyFieldUpdate(
-        updatedCharacter,
-        update.field,
-        update.value,
-        update.operation,
-      );
-    }
-
-    // Recalc + broadcast happen inside the domain layer (ADR-013).
-    const savedCharacter = await updateCharacter(characterId, updatedCharacter);
-
-    if (!res.headersSent) {
-      const sanitized = sanitizeCharacterForRole(
-        savedCharacter as Record<string, unknown>,
-        userRole,
-      );
-      res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(
-        JSON.stringify({
-          success: true,
-          character: sanitized,
-        }),
-      );
-    } else {
+    if (res.headersSent) {
       console.error("Headers already sent", {
         url: req.url,
         method: req.method,
       });
+    } else if (!result) {
+      res.writeHead(404);
+      res.end(JSON.stringify({ error: "Character not found" }));
+    } else if ("forbidden" in result) {
+      res.writeHead(403);
+      res.end(JSON.stringify({ error: "Not authorized" }));
+    } else if (!result.character) {
+      res.writeHead(422);
+      res.end(
+        JSON.stringify({
+          error: "Some updates failed",
+          validUpdates: result.validUpdates,
+          errors: result.errors,
+        }),
+      );
+    } else {
+      const character = sanitizeCharacterForRole(
+        result.character,
+        isDM ? "dm" : "owner",
+      );
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ success: true, character }));
     }
 
     return true;

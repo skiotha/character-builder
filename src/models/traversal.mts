@@ -111,6 +111,23 @@ interface DeepMergeOptions {
   skipUndefined?: boolean;
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/** Object patches preserve omitted siblings; arrays replace as a unit. */
+export function mergeFieldValue(
+  current: unknown,
+  value: unknown,
+  options: DeepMergeOptions = {},
+): unknown {
+  if (Array.isArray(value)) return [...value];
+  if (isPlainObject(value) && isPlainObject(current)) {
+    return deepMerge(current, value, options);
+  }
+  return value;
+}
+
 export function deepMerge<T extends Record<string, unknown>>(
   target: T,
   source: Record<string, unknown> | null | undefined,
@@ -120,26 +137,14 @@ export function deepMerge<T extends Record<string, unknown>>(
 
   if (!source) return output as T;
 
-  const isArray = (obj: unknown): obj is unknown[] => Array.isArray(obj);
-
-  const isPlainObject = (obj: unknown): obj is Record<string, unknown> =>
-    obj !== null && typeof obj === "object" && !isArray(obj);
-
   Object.keys(source).forEach((key) => {
     const sourceValue = source[key];
-    const targetValue = (target as Record<string, unknown>)[key];
 
     if (options.skipUndefined && sourceValue === undefined) {
       return;
     }
 
-    if (isArray(sourceValue)) {
-      output[key] = [...sourceValue];
-    } else if (isPlainObject(sourceValue) && isPlainObject(targetValue)) {
-      output[key] = deepMerge(targetValue, sourceValue, options);
-    } else {
-      output[key] = sourceValue;
-    }
+    output[key] = mergeFieldValue(target[key], sourceValue, options);
   });
 
   return output as T;

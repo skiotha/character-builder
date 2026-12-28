@@ -1,3 +1,7 @@
+// Build and validate character inputs. PATCH prepares one candidate from
+// the locked read; the caller may persist it only if the entire batch
+// passed. Individual valid updates are diagnostics, not a partial commit.
+
 import {
   applyFieldUpdate,
   canAccessField,
@@ -18,6 +22,7 @@ import {
   getNestedValue,
   setNestedValue,
 } from "./traversal.mts";
+
 import type {
   ValidationResult,
   UpdateValidationResult,
@@ -175,21 +180,20 @@ export async function validateCharacterUpdate(
     }
   }
 
+  function checkField(field: string, value: unknown): boolean {
+    const validation = validateFieldValue(field, value, merged);
+    if (validation.valid) return true;
+    errors.push({
+      field,
+      error: validation.error || "Validation failed",
+      code: "VALIDATION",
+    });
+    return false;
+  }
+
   for (const update of permitted) {
     if (unappliable.has(update)) continue;
-    const { field, value } = update;
-
-    const validation = validateFieldValue(field, value, merged);
-    if (!validation.valid) {
-      errors.push({
-        field,
-        error: validation.error || "Validation failed",
-        code: "VALIDATION",
-      });
-      continue;
-    }
-
-    validUpdates.push(update);
+    if (checkField(update.field, update.value)) validUpdates.push(update);
   }
 
   // Merged-state pass: re-run the cross-field hooks, business rules, and
@@ -211,11 +215,22 @@ export async function validateCharacterUpdate(
       touchesSubtree(touched, root),
     );
     errors.push(...validateCrossFieldRules(merged, affectedHooks));
+    // Parent writes skip leaf schemas (NB-88). Check both operands on
+    // the same pair the ceiling saw (ES §xp-ledger, NB-84).
+    if (touchesSubtree(touched, "experience")) {
+      for (const field of ["experience.total", "experience.unspent"]) {
+        checkField(field, getNestedValue(merged, field));
+      }
+    }
     errors.push(...validateRPGRules(merged));
     errors.push(...(await validateCatalogRefs(merged, touched)));
   }
 
-  return { validUpdates, errors };
+  return {
+    character: errors.length === 0 ? merged : null,
+    validUpdates,
+    errors,
+  };
 }
 
 /**
