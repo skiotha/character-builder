@@ -1,4 +1,6 @@
 import * as nagara from "./state.mjs";
+import { requireRevision } from "./utils/revision.mjs";
+import { createWriteQueues } from "./utils/write-queue.mjs";
 
 const { protocol, hostname, port } = window.location;
 const base = `${protocol}//${hostname}${port ? ":" + port : ""}`;
@@ -8,6 +10,18 @@ const API_BASE = `${base}/api/v1`;
 // pickers that clone catalog entries into the character must pin the locale
 // or a RU browser would persist RU display strings. EN is the project default.
 export const CATALOG_LOCALE = "en";
+
+// One queue per character for the life of this tab. A late response may
+// advance its own queue, never select a different sheet (ADR-017 §revision-order).
+export const writeQueues = createWriteQueues({
+  send: sendPatch,
+  load: getCharacter,
+  onRevision(character) {
+    if (nagara.getState().currentCharacter?.id === character.id) {
+      nagara.setCurrentCharacter(character);
+    }
+  },
+});
 
 // const API_BASE = "http://127.0.0.1:3000/api/v1";
 // const API_BASE = "https://nagara.team/api/v1";
@@ -44,7 +58,13 @@ export async function getCharacters() {
   }
 }
 
-export async function getCharacter(characterId) {
+/**
+ * Fetch a stamped snapshot of the requested character, including permissions.
+ * @param {string} characterId
+ * @param {{ signal?: AbortSignal }} [options]
+ * @returns {Promise<object>}
+ */
+export async function getCharacter(characterId, { signal } = {}) {
   try {
     const headers = {};
 
@@ -60,6 +80,7 @@ export async function getCharacter(characterId) {
 
     const response = await fetch(`${API_BASE}/characters/${characterId}`, {
       headers,
+      signal,
     });
 
     if (!response.ok) {
@@ -68,7 +89,7 @@ export async function getCharacter(characterId) {
       throw error;
     }
 
-    return await response.json();
+    return requireRevision(characterId, await response.json());
   } catch (error) {
     console.error("Error fetching character: ", error);
     throw error;
@@ -123,7 +144,23 @@ export async function createCharacter(characterData) {
  * @param {{ signal?: AbortSignal }} [options]
  * @returns {Promise<object>} Parsed response body
  */
-export async function patchCharacter(characterId, updates, { signal } = {}) {
+export async function patchCharacter(characterId, updates, options) {
+  // Direct writers still send immediately. Hold the id across navigation
+  // and offer the response even if the original host has disconnected.
+  writeQueues.retain(characterId);
+  try {
+    const { body } = await sendPatch(characterId, updates, options);
+    if (body?.success) {
+      writeQueues.offer(requireRevision(characterId, body.character));
+    }
+    return body;
+  } finally {
+    writeQueues.release(characterId);
+  }
+}
+
+/** Shared transport: the queue needs the HTTP status as well as the body. */
+async function sendPatch(characterId, updates, { signal } = {}) {
   const headers = { "Content-Type": "application/json" };
 
   const playerToken = nagara.getPlayerToken();
@@ -143,7 +180,7 @@ export async function patchCharacter(characterId, updates, { signal } = {}) {
     signal,
   });
 
-  return await response.json();
+  return { status: response.status, body: await response.json() };
 }
 
 /**
@@ -267,6 +304,19 @@ export async function getArmor() {
   const response = await fetch(`${API_BASE}/armor?locale=${CATALOG_LOCALE}`);
   if (!response.ok) {
     throw new Error(`Armor catalog fetch failed: ${response.status}`);
+  }
+  return await response.json();
+}
+
+/**
+ * Fetch the quality registry at `CATALOG_LOCALE` (weapon and armor
+ * qualities share one namespace, ADR-016). Throws on a non-2xx response.
+ * @returns {Promise<object[]>} Raw registry entries
+ */
+export async function getQualities() {
+  const response = await fetch(`${API_BASE}/qualities?locale=${CATALOG_LOCALE}`);
+  if (!response.ok) {
+    throw new Error(`Qualities catalog fetch failed: ${response.status}`);
   }
   return await response.json();
 }

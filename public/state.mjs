@@ -1,5 +1,6 @@
 import { validateDM, validateToken } from "./api.mjs";
 import { changedPaths } from "./utils/diff.mjs";
+import { judgeRevision } from "./utils/revision.mjs";
 
 function getNestedValue(obj, path) {
   return path.split(".").reduce((o, k) => o?.[k], obj);
@@ -51,8 +52,39 @@ function setPlayerRole(role) {
   state.userRole = role;
 }
 
+/**
+ * Make `character` the current character, or clear it with `null`. A
+ * revision of the held character replaces it only when its `lastModified`
+ * is newer (ADR-017 §revision-order). An equal stamp may still supply
+ * GET permissions without notifying. A character without an id or a valid
+ * stamp is refused with an error. Adopted revisions notify by structural diff
+ * (ADR-017 §structural-diff).
+ * @param {object | null} character
+ * @returns {boolean} Whether the character was adopted (or cleared)
+ */
 function setCurrentCharacter(character) {
   const oldCharacter = state.currentCharacter;
+
+  if (character !== null) {
+    const verdict = judgeRevision(oldCharacter, character);
+    if (verdict === "invalid") {
+      console.error(
+        "[state] Refusing a character without an id or a valid lastModified:",
+        character?.id,
+        character?.lastModified,
+      );
+      return false;
+    }
+    // The first GET after creation can have the POST's very same stamp.
+    // Permissions are request metadata, not a revision or a render trigger.
+    if (verdict === "duplicate" && character._permissions) {
+      state.currentCharacter = {
+        ...oldCharacter,
+        _permissions: character._permissions,
+      };
+    }
+    if (verdict !== "adopt") return false;
+  }
 
   // `_permissions` rides only on GET responses (ADR-017 §structural-diff);
   // PATCH / SSE payloads omit it, so keep the last one for the same character.
@@ -68,6 +100,7 @@ function setCurrentCharacter(character) {
   state.currentCharacter = character;
 
   notifyChangedPaths(oldCharacter, character);
+  return true;
 }
 
 function setCharacters(characters) {

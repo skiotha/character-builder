@@ -122,6 +122,29 @@ Because the diff is DOM-free it lives in `public/utils/diff.mjs` and is
 covered by `node:test` directly — the first automated coverage of client
 code.
 
+*Amended 2026-12-31 (NB-65):* **revision order.** A GET, a PATCH response
+and an SSE event for one character can arrive in any order, and adopting an
+older one last rolled the sheet back and made it the base of the next
+write. Before diffing, `setCurrentCharacter` compares the incoming
+character's `lastModified` with the one held for the same id (the server
+never lets the stamp go backwards, ADR-013): only a newer stamp is adopted;
+an equal stamp is a duplicate and an older one is ignored, so neither
+notifies anyone. A character without an id or a server ISO stamp is refused
+with a console error, and the sheet shows a load error rather than render
+one. A different id is adopted as before. The rule is the pure
+`judgeRevision` in `public/utils/revision.mjs`, shared with the per-character
+write queue (`public/utils/write-queue.mjs`), so both keep the same
+revision. Arrival time and the SSE envelope's `timestamp` play no part.
+
+`api.writeQueues` holds a snapshot per active character. The view retains
+the id **before** starting its GET, reconciles the GET and any preloaded
+state with that snapshot, and renders the newest data with the GET's
+`_permissions`. These are request metadata even on an equal stamp (the
+first GET after creation). SSE and PATCH responses advance only their own
+queue; only the current id can update the sheet. Teardown and load failure
+release the view's hold. An outstanding direct PATCH or queued work keeps
+its own snapshot alive until settled; idle, unheld snapshots are discarded.
+
 ### 5. Registry and renderer contract
 
 `getComponent(name)` returns a factory
@@ -133,14 +156,21 @@ Placeholder stubs for not-yet-implemented components remain plain elements
 
 ### 6. One transport helper
 
-Every client PATCH goes through `api.patchCharacter(id, updates)`, which
-attaches the `x-player-id` / `x-dm-id` headers once and returns the parsed
-response. Components and behaviors do not hand-roll `fetch` + headers.
+`api.patchCharacter(id, updates)` and `api.writeQueues` share `sendPatch`
+in `public/api.mjs`, which attaches the `x-player-id` / `x-dm-id` headers
+once. Components and behaviors do not hand-roll `fetch` + headers.
 The same rule covers the one non-PATCH write the client makes: portrait
 uploads go through `api.uploadPortrait(id, file)` (multipart POST, same
 header handling), and the resulting crop is then written with
-`api.patchCharacter`. Both helpers resolve with the parsed body on any HTTP
-status — callers branch on `success`; only network / abort errors propagate.
+`api.patchCharacter`. Both direct helpers resolve with the parsed body on
+any HTTP status — callers branch on `success`. Transport errors and
+unusable responses propagate.
+
+Queued writes build from the newest snapshot at send time. The queue
+also receives the HTTP status: 4xx is a rejection, but a 5xx, timeout,
+lost response or unusable success leaves the outcome unknown. Refetch
+before another write builds; if that GET fails or returns an invalid
+revision, fail waiting writes rather than reuse a possibly stale copy.
 
 ### 7. Amendment to ADR-009
 
@@ -169,8 +199,9 @@ renumbering a listed anchor is a breaking change for those citations.
 | `§deps` | A component declares `static deps` (subtree roots); the base class subscribes on connect, unsubscribes on disconnect, and coalesces one state set into one render. |
 | `§render-arg` | `render(character)` receives its data as the argument and never reads global state; the first render uses the data the renderer passed. |
 | `§structural-diff` | Change detection is structural: deep equality per leaf (arrays are leaves), notification of each changed leaf plus every ancestor and the root, none when nothing changed; `_`-prefixed top-level keys are excluded. |
+| `§revision-order` | A revision of the held character is adopted only when its `lastModified` is newer; equal is a duplicate, older is ignored, an unstamped character is refused. The client state and the write queue share this rule. |
 | `§leaf-binding` | The view binds only `input` / `select` / `textarea` / `output` elements carrying `data-path`; `updateFieldValue()` never targets a component host and skips controls with `data-editing`. |
-| `§patch-helper` | All client PATCHes go through `api.patchCharacter(id, updates)`; no hand-rolled `fetch` + auth headers in components or behaviors. |
+| `§patch-helper` | `api.patchCharacter` and `api.writeQueues` share one PATCH transport; no hand-rolled `fetch` + auth headers in components or behaviors. |
 
 ## Consequences
 

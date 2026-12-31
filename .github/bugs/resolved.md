@@ -359,3 +359,11 @@
 - **Reproduction:** two novice `exceptional-attribute-quick` entries gave Quick +2 in the 2026-12-22 traits review. On 2026-12-27 an owner PATCH adding two copies of `test-weapon` beside `natural_weapon` returned 200; both persisted. The analogous talent path was identified by inspection.
 - **Fix:** the catalog-reference pass rejects a repeated id within each of `traits`, `talents`, `rituals` (widened with the user) and `equipment.weapons`, whatever the copies' tier or level. Every later copy gets a `VALIDATION` error on its own index naming the first. Creation answers 400; a PATCH touching the collection, directly or through a parent object, answers 422. Upgrades replace the learned entry, and several `combat.carried` slots may still reference one weapon. Owning two differing copies of one weapon is a roadmap design item, not part of this fix.
 - **Status:** ✅ Resolved — 2026-12-31.
+
+### NB-94. The dev watcher restarts the server when no file changed
+- **Domain:** tooling
+- **Where:** `scripts/watcher.mts` — every recursive `fs.watch` event scheduled a restart.
+- **Impact:** on Windows, Node's recursive `fs.watch` also reports attribute, security and last-access changes, including a bare event for a directory whose own metadata changed. The dev server restarted with no file changed and dropped every open SSE stream, which can quietly invalidate a browser check (the missed-update gap is NB-64).
+- **Reproduction:** 2026-12-31, during the NB-65 browser check: `Change detected (src/sse); restarting...` while git was clean and `src/sse/broadcast.mts` was last written in April. A raw `fs.watch('src', { recursive: true })` probe printed `change sse` twice for a change of the directory's LastWriteTime and `change sse\broadcast.mts` for an access-time-only touch.
+- **Fix:** `scripts/watch-filter.mts` records each watched file's mtime and size at startup. It reports a changed signature, a recorded file disappearing, or a new directory bringing files; a directory's own `change` event never counts. The watcher still schedules a restart if the path is missing from the event or cannot be inspected. `test/watch-filter.test.mts` covers the filter. A live run ignored the directory and access-time touches and still restarted on a new file and on its removal.
+- **Status:** ✅ Resolved — 2026-12-31.

@@ -3,6 +3,7 @@ import * as sse from "../sse/characterStream.mjs";
 import { enhanceElement, cleanupBehaviors } from "../behaviors/index.mjs";
 import { renderCharacterForm } from "../renderers/form-renderer.mjs";
 import {
+  getState,
   subscribeField,
   setPlayerRole,
   setCurrentCharacter,
@@ -14,20 +15,49 @@ import { updateFieldValue, createViewNav } from "../utils/dom.mjs";
 const LEAF_CONTROL_SELECTOR =
   "input[data-path], select[data-path], textarea[data-path], output[data-path]";
 
+/**
+ * @param {HTMLElement} container
+ * @param {{ id: string }} params
+ * @returns {Promise<() => void>} Sheet teardown
+ */
 export async function renderCharacter(container, params) {
+  const characterId = params.id;
+  let unsubscribes = [];
+
+  // Disconnect hosts before clearing state so they never render null.
+  function cleanup() {
+    for (const unsubscribe of unsubscribes) unsubscribe();
+    cleanupBehaviors(container);
+    container.replaceChildren();
+    container.removeAttribute("id");
+    sse.disconnectCharacterStream();
+    api.writeQueues.release(characterId);
+    setCurrentCharacter(null);
+    setPlayerRole("public");
+  }
+
+  // A pending write may settle while this returning sheet's GET is in flight.
+  api.writeQueues.retain(characterId);
   try {
     container.innerHTML = "<div>Loading character screen</div>";
 
-    const characterId = params.id;
-
-    const [schema, characterData] = await Promise.all([
+    const [schema, fetched] = await Promise.all([
       api.getSchema(),
       api.getCharacter(characterId),
     ]);
 
-    const role = characterData._permissions?.role || "public";
-
+    // Creation and deep links can preload state. Pick the newest data, but
+    // use this GET's permissions even if its stamp lost (ADR-017 §revision-order).
+    const held = getState().currentCharacter;
+    if (held?.id === characterId) api.writeQueues.offer(held);
+    api.writeQueues.offer(fetched);
+    const characterData = {
+      ...api.writeQueues.snapshot(characterId),
+      _permissions: fetched._permissions,
+    };
     setCurrentCharacter(characterData);
+
+    const role = characterData._permissions?.role || "public";
     setPlayerRole(role);
 
     const form = renderCharacterForm(schema, characterData, role, "view");
@@ -40,22 +70,12 @@ export async function renderCharacter(container, params) {
 
     container.appendChild(form);
 
-    const unsubscribes = bindFieldsToState(container);
+    unsubscribes = bindFieldsToState(container);
     enhanceElement(container);
     sse.connectCharacterStream(characterId);
-
-    // Teardown order matters: the DOM goes before the state is cleared so
-    // hosts disconnect (ADR-017 §deps) instead of rendering the null character.
-    return () => {
-      for (const unsubscribe of unsubscribes) unsubscribe();
-      cleanupBehaviors(container);
-      container.replaceChildren();
-      container.removeAttribute("id");
-      sse.disconnectCharacterStream();
-      setCurrentCharacter(null);
-      setPlayerRole("public");
-    };
+    return cleanup;
   } catch (error) {
+    cleanup();
     console.error("Failed to render character view:", error);
     container.innerHTML = `
       <div class="error">
@@ -63,11 +83,7 @@ export async function renderCharacter(container, params) {
         <p>${error.message}</p>
       </div>
     `;
-    return () => {
-      container.removeAttribute("id");
-      setCurrentCharacter(null);
-      setPlayerRole("public");
-    };
+    return () => container.replaceChildren();
   }
 }
 

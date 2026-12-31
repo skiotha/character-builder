@@ -209,6 +209,8 @@ class PortraitElement extends NagaraElement {
         signal: controller.signal,
       });
       if (controller.signal.aborted) return;
+      // The sheet may have been torn down (and its state cleared) meanwhile.
+      if (!this.isConnected) return;
       if (result.success) {
         setCurrentCharacter(result.character);
       } else {

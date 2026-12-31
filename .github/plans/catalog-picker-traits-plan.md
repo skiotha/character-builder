@@ -4,8 +4,8 @@
 [`catalog-picker-dialog-plan.md`](./catalog-picker-dialog-plan.md) at the
 step-4 readiness review; decisions S4-1 – S4-21 below, amended again
 2026-12-27 after checking the write path and 2026-12-28 at the bug
-triage. Sub-steps 4a-i-a – 4a-i-c
-are done; 4a-ii-a is next.
+triage. Sub-steps 4a-i-a – 4a-ii-a
+are done; 4a-ii-b is next.
 **Owner:** user (design authority, reviews every sub-step in the browser,
 commits) + agent (implementation, browser checks)
 **Session note:** sessions start cold. This file is the hand-off for
@@ -55,8 +55,8 @@ one short file. The parent's step 4 is now a pointer here.
   ceiling applied). `ES §xp-ledger` is the rule.
 - **Catalog loading:** `public/utils/catalog-cache.mjs`
   `createCatalogCache(fetcher, label)`; `public/api.mjs` `getTraits`,
-  `getVocabulary`, `getWeapons`, `getArmor`, all pinned to
-  `CATALOG_LOCALE`. There is no `getQualities()` yet (4a-ii-a). Existing
+  `getVocabulary`, `getWeapons`, `getArmor`, `getQualities`, all pinned
+  to `CATALOG_LOCALE`. Existing
   caches: weapons in `components/equipment-list.mjs`, armor in
   `components/armor-slot.mjs`.
 - **Sheet host:** `public/components/trait-list.mjs`
@@ -65,13 +65,16 @@ one short file. The parent's step 4 is now a pointer here.
   (`ui.component: "trait-list"`, `ui.section: "traits"`) in
   `src/models/character.mts`. Legacy sheet rules: `section#traits` in
   `public/common/styles.css`.
-- **Writes and state:** `api.patchCharacter(id, updates, { signal })`
-  resolves the parsed body on any status (ADR-017 §patch-helper). Today's
-  writers adopt `result.character` through `setCurrentCharacter`:
-  `behaviors/editable.mjs` and `components/{equipment-list, weapon-slots,
-  armor-slot, portrait}.mjs`. `public/state.mjs` notifies by structural
-  diff (ADR-017 §structural-diff); `public/sse/characterStream.mjs`
-  adopts every `character-updated` event the same way.
+- **Writes and state:** `api.writeQueues` is the app instance of
+  `createWriteQueues` (`public/utils/write-queue.mjs`; its JSDoc is the
+  contract). `views/character-view.mjs` retains the id across the GET and
+  the sheet's lifetime. GET, PATCH and `sse/characterStream.mjs` feed
+  revisions to the queue; only the open id updates `public/state.mjs`.
+  Both use `utils/revision.mjs` (ADR-017 §revision-order) before the
+  state's structural diff (ADR-017 §structural-diff). `behaviors/editable.mjs`
+  and `components/{equipment-list, weapon-slots, armor-slot, portrait}.mjs`
+  still send immediately through `api.patchCharacter` (ADR-017
+  §patch-helper); 4a-ii-b moves them to `api.writeQueues.enqueue`.
 - **Styles:** `public/common/picker.css` — `@layer picker`, every rule
   under `@scope (dialog.catalog-dialog)`, tokens on `:root`.
 - **Gallery:** `/__dev/catalog-picker/` under `npm run start:dev`
@@ -567,6 +570,58 @@ a column names an item.
     and none on the SSE echo.
   - Typecheck and tests green.
 
+  > ✅ **Completed 2026-12-31.** Divergences from the text above:
+  > - **NB-65 confirmed, and wider than filed.** With the PATCH requests
+  >   held 1 s, two quick removals stored the first removed weapon
+  >   again. With the responses held instead, the SSE echo re-rendered
+  >   the list between the clicks, so storage was right, but an older
+  >   response landing after a newer echo rolled the sheet back, and an
+  >   Add made in that window stored the removed Staff again. Edits to
+  >   two different fields from two hosts both persisted. The evidence
+  >   is in the NB-65 entry, which stays open until 4a-ii-b moves the
+  >   writers.
+  > - **Queue core shape.** `createWriteQueues({ send, load, onRevision,
+  >   timeoutMs })` returns `offer`, `snapshot`, `enqueue(id, build,
+  >   { key })`, `retain` and `release`. `build` runs synchronously on a
+  >   copy of the newest revision and returns `{ type: "send", updates }`;
+  >   any other `type` (nothing to do, stale, 4b-i's changed terms)
+  >   resolves `skipped` with the builder's value, so new verdicts need no
+  >   queue change. Outcomes: `saved`, `rejected` (4xx), `unknown`,
+  >   `skipped`, `replaced`, `failed`. A replacement keeps the replaced
+  >   write's place in the line.
+  > - **What counts as no answer.** A network error, an unreadable or
+  >   malformed success, a 5xx (a storage failure can follow a published
+  >   write) or 15 s without an answer. Recovery GETs have the same
+  >   deadline. A failed, unstamped or wrong-id refetch leaves the outcome
+  >   `unknown` with no character, fails waiting writes before they build
+  >   and requires a fresh GET before a later write.
+  > - **Sheet lifecycle.** `api.writeQueues` shares `sendPatch` with
+  >   `patchCharacter`; the queue sees `{ status, body }`, direct writers
+  >   still get the body. The sheet holds its id **before** the GET and
+  >   releases it on teardown or load failure. Direct PATCHes hold it
+  >   independently until settled. The sheet renders the newest of its
+  >   preload, GET and queue snapshot, with the GET's `_permissions` even
+  >   on equal stamps after creation. Browser-checked with A's first
+  >   queued response arriving on B and the second beating A's older GET
+  >   on return. A malformed sheet GET shows the load error.
+  > - **Opportunistic (S4-10): portrait crop.** In addition to aborting
+  >   on disconnect, it now checks `isConnected` like the other writers.
+  >   Holding the crop response across navigation left the new sheet
+  >   untouched.
+  > - **NB-64, partly reproduced by accident:** a dev-server restart
+  >   dropped the stream and a PATCH landed before the reconnect; the
+  >   sheet never caught up. Recorded in the NB-64 entry.
+  > - **NB-94, filed and fixed (widened with the user).** That restart
+  >   had no file change behind it: on Windows, recursive `fs.watch`
+  >   reports directory metadata and access-time events, and the watcher
+  >   restarted on every event. `scripts/watch-filter.mts` now lets only
+  >   real file changes through (mtime and size recorded at startup),
+  >   tested in `test/watch-filter.test.mts` and checked on a live
+  >   watcher. Dev tooling only; it guards later browser checks against
+  >   silent stream drops.
+  > - **Docs:** ADR-017 §4 (`§revision-order`) and §6 (`§patch-helper`),
+  >   its summary in `AGENTS.md`, and `docs/architecture.md` §4.3.
+
 - **4a-ii-b — Sheet writers on the queue.** Decisions S4-5, S4-16,
   S4-21.
   1. **Move every sheet writer onto the queue:**
@@ -943,7 +998,7 @@ column (it cites the roadmap item).
 - [x] 4a-i-a — Character files and stamps: NB-85
 - [x] 4a-i-b — Locked character mutations: NB-61, NB-84, portrait upload
 - [x] 4a-i-c — Catalog-id uniqueness: NB-86
-- [ ] 4a-ii-a — Client freshness and queue core: NB-65 gate,
+- [x] 4a-ii-a — Client freshness and queue core: NB-65 gate,
   `getQualities()`
 - [ ] 4a-ii-b — Sheet writers on the queue; router: NB-52, NB-55
 - [ ] 4b-i — Picker model and learned-entry updates

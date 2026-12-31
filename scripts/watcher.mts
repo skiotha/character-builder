@@ -1,12 +1,14 @@
 // ── Dev application watcher ──────────────────────────────────────
 //
 // `npm run start:dev` entry point. Forks `src/server.mts`, restarts it
-// on changes under `src/` / `public/` / `reference/`, and exits cleanly
+// on changes under `src/` / `public/` / `reference/` / `dev/`, and exits cleanly
 // when the spawning terminal disappears so orphaned trees
 // cannot hold port 3000 forever.
 //
 // Restart policy:
-//   - file change → debounced kill + re-fork (does not count as crash)
+//   - file change → debounced kill + re-fork (does not count as crash);
+//     events that change no file (directory metadata, access times) are
+//     filtered out by `watch-filter.mts` (NB-94)
 //   - child exit 0 → stop (clean shutdown)
 //   - child non-zero → restart after delay, up to MAX_CONSECUTIVE_CRASHES
 //   - orphaned parent chain / SIGINT / SIGTERM → kill child and exit
@@ -15,6 +17,8 @@ import { execFileSync, fork, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync, watch, type FSWatcher } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { createChangeFilter } from "./watch-filter.mts";
 
 const __dirname: string = dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT: string = join(__dirname, "..");
@@ -259,6 +263,10 @@ function scheduleFileRestart(filename: string | null): void {
 }
 
 function startFileWatchers(): void {
+  const changes = createChangeFilter(
+    WATCH_DIRS.map((dir) => join(PROJECT_ROOT, dir)),
+  );
+
   for (const dir of WATCH_DIRS) {
     const abs: string = join(PROJECT_ROOT, dir);
     if (!existsSync(abs)) {
@@ -270,7 +278,15 @@ function startFileWatchers(): void {
       const watcher: FSWatcher = watch(
         abs,
         { recursive: true },
-        (_eventType, filename) => {
+        (eventType, filename) => {
+          if (filename !== null) {
+            try {
+              if (!changes.isRealChange(join(abs, filename), eventType)) return;
+            } catch (error) {
+              // A directory can vanish during the scan. Don't miss a real edit.
+              logError(`Cannot check ${dir}/${filename}; restarting: ${error}`);
+            }
+          }
           scheduleFileRestart(
             filename !== null ? `${dir}/${filename}` : `${dir}/`,
           );

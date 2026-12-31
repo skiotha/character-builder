@@ -292,10 +292,13 @@ Response: 200 { character }
 
 ```
 Client (browser)
+  │ api.writeQueues.retain(id)  (before starting the GET)
   │ GET /api/v1/schema          (once, cached)
   │ GET /api/v1/characters/:id  (JSON data, + _permissions)
+  │ → offer preload and GET; take newest queue snapshot + GET permissions
   ▼
-setCurrentCharacter(data)       (before the form is built — hosts see no diff)
+setCurrentCharacter(data)       (before the form is built from the adopted
+  │                               revision — hosts see no diff)
   │ → form renderer(schema, data, role)
   ▼
 DOM: native leaf controls            component hosts <nagara-*>
@@ -305,9 +308,11 @@ DOM: native leaf controls            component hosts <nagara-*>
   │   data-behavior hooks              │   subscribeField(dep) ∀ static deps
   │ → view: subscribeField(path)       │   render(character)   ← data as argument
   ▼                                    ▼
-Incoming character (own PATCH response via api.patchCharacter,
-                    or SSE character-updated)
-  │ → setCurrentCharacter(newData)
+Incoming character (PATCH response, SSE character-updated or recovery GET)
+  │ → api.writeQueues: adopt only a newer lastModified for that id
+  │   (equal = duplicate, older ignored; wrong id / invalid stamp refused)
+  │ → open id only: setCurrentCharacter(newData) applies the same rule
+  │   (ADR-017 §revision-order)
   │ → changedPaths(old, new): structural diff, arrays are leaves,
   │   changed leaves + every ancestor + root "", `_`-keys excluded,
   │   nothing notified when nothing changed (SSE echo = no-op)
@@ -316,7 +321,7 @@ Incoming character (own PATCH response via api.patchCharacter,
   ▼
 Navigating away: view cleanup releases leaf subscriptions, cleanupBehaviors(),
 container.replaceChildren() → every host's disconnectedCallback() unsubscribes;
-SSE stream closed; currentCharacter reset to null
+SSE stream closed; release(id); currentCharacter reset to null
 ```
 
 The two update paths never cross: `updateFieldValue()` targets only native
@@ -324,9 +329,10 @@ controls carrying `data-path` (ADR-017 §leaf-binding), and component hosts
 re-render solely through their declared `deps` (ADR-017 §deps). A host with
 `deps = []` (`<nagara-character-name>`) owns no state subscription — its
 inner `<input data-path>` is a native leaf the view binds like any other.
-All client writes go through `api.patchCharacter` / `api.uploadPortrait`
-(ADR-017 §patch-helper); a response that lands after the view was torn down
-is dropped (`isConnected` guard), so it cannot repopulate the cleared state.
+Direct PATCHes and the queue share the API transport (ADR-017 §patch-helper).
+A late response can advance its own queue but not repopulate cleared state
+or replace another sheet. Disconnected hosts skip their own UI work. The
+snapshot is released once neither the view nor outstanding work needs it.
 
 > **Legacy flow (being removed):** Server-rendered HTML fragments via
 > `GET /api/v1/view/*` endpoints, injected into the DOM by the client.

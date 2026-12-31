@@ -1,4 +1,5 @@
 import * as nagara from "state";
+import { writeQueues } from "api";
 
 const SSE_BASE = "/api/v1/characters";
 
@@ -69,9 +70,11 @@ export function connectCharacterStream(characterId) {
     const data = JSON.parse(e.data);
     console.log("Character updated via SSE:", data.timestamp);
 
-    if (data.character) {
-      nagara.setCurrentCharacter(data.character);
+    if (data.character?.id !== characterId) {
+      console.error("SSE character does not match the subscribed id");
+      return;
     }
+    writeQueues.offer(data.character);
   });
 
   //   eventSource.addEventListener("ping", () => {
