@@ -749,6 +749,14 @@ characters and reads `data/index.json` directly.
       deliberate stopgap (`TODO(weapon-acquisition)` at the add control);
       this item supersedes it and decides the inventory layer together with
       the free-form `equipment.inventory` item above.
+- [ ] **Distinct copies of one catalog weapon.** A character holds each
+      weapon id once (NB-86), so a plain longsword and one carrying its own
+      `effects[]` (an enchantment, a rune) cannot be owned together, and
+      neither can two copies that should differ. Two hands carrying the
+      same weapon is fine: both slots reference one entry. Decide whether
+      owned items need instance ids, together with the inventory layer
+      above. Raised 2026-12-31 during the traits-picker plan's 4a-i-c;
+      to review after that plan.
 - [ ] **Armor acquisition model: inventory → equip.** Same ruling as the
       weapons item: body and plug pieces should be equipped only from an
       inventory fed by creation grants, the shop, or DM grants. Chunk I's

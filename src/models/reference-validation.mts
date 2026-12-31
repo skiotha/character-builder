@@ -28,9 +28,15 @@
 // at `DEFAULT_LOCALE`; the locale-drift lint keeps en/ru id sets equal,
 // so EN ids are authoritative (mirrors the engine registry).
 //
+// A catalog id identifies one entry within each of `traits`, `talents`,
+// `rituals` and `equipment.weapons` (NB-86): a repeated learned entry
+// would stack its grants, and writes that name an entry by id could not
+// tell two copies apart. Upgrades replace the existing entry. This says
+// nothing about `combat.carried`: several slots may reference one weapon.
+//
 // Error codes: `UNKNOWN_REFERENCE` for an id that fails to resolve,
 // `VALIDATION` for structural problems (wrong type, bad tier, level out
-// of the catalog's bounds, slot mismatch).
+// of the catalog's bounds, slot mismatch, repeated id).
 
 import { getMerged, getTopic } from "./reference.mts";
 
@@ -114,6 +120,28 @@ function unknownRef(
   };
 }
 
+/** Record `id` at `root[index]`; a later copy of an id already seen gets
+ *  a `VALIDATION` error on its own index naming the first one (NB-86). */
+function checkRepeatedId(
+  seen: Map<string, number>,
+  root: string,
+  index: number,
+  id: string,
+  errors: ValidationError[],
+): void {
+  const first = seen.get(id);
+  if (first === undefined) {
+    seen.set(id, index);
+    return;
+  }
+  errors.push(
+    structural(
+      `${root}[${index}]`,
+      `duplicate id "${id}" — already at ${root}[${first}]; replace that entry instead`,
+    ),
+  );
+}
+
 /** Validate `qualities[]` on a weapon or armor entry against the
  *  ADR-016 registry catalog. Returns errors; an absent array is the
  *  caller's structural problem, not handled here. */
@@ -147,6 +175,7 @@ function checkWeapons(
     errors.push(structural("equipment.weapons", "must be an array"));
     return;
   }
+  const seen = new Map<string, number>();
   weapons.forEach((weapon, i) => {
     const field = `equipment.weapons[${i}]`;
     if (!isRecord(weapon)) {
@@ -156,8 +185,11 @@ function checkWeapons(
     const { id, name, type, damage, effects } = weapon;
     if (typeof id !== "string" || id.length === 0) {
       errors.push(structural(field, "weapon entry requires a string id"));
-    } else if (!idx.weaponIds.has(id)) {
-      errors.push(unknownRef(field, id, "weapons"));
+    } else {
+      checkRepeatedId(seen, "equipment.weapons", i, id, errors);
+      if (!idx.weaponIds.has(id)) {
+        errors.push(unknownRef(field, id, "weapons"));
+      }
     }
     if (typeof name !== "string" || name.length === 0) {
       errors.push(structural(field, "weapon entry requires a string name"));
@@ -235,6 +267,7 @@ function checkTraits(
     errors.push(structural("traits", "must be an array"));
     return;
   }
+  const seen = new Map<string, number>();
   traits.forEach((trait, i) => {
     const field = `traits[${i}]`;
     if (!isRecord(trait)) {
@@ -246,6 +279,7 @@ function checkTraits(
       errors.push(structural(field, "trait entry requires a string id"));
       return;
     }
+    checkRepeatedId(seen, "traits", i, id, errors);
     const catalogSource = idx.traitSourceById.get(id);
     if (catalogSource === undefined) {
       errors.push(unknownRef(field, id, "traits (abilities + spells)"));
@@ -278,6 +312,7 @@ function checkTalents(
     errors.push(structural("talents", "must be an array"));
     return;
   }
+  const seen = new Map<string, number>();
   talents.forEach((talent, i) => {
     const field = `talents[${i}]`;
     if (!isRecord(talent)) {
@@ -289,6 +324,7 @@ function checkTalents(
       errors.push(structural(field, "talent entry requires a string id"));
       return;
     }
+    checkRepeatedId(seen, "talents", i, id, errors);
     const entry = idx.talentById.get(id);
     if (entry === undefined) {
       errors.push(unknownRef(field, id, "talents (boons + sins)"));
@@ -326,6 +362,7 @@ function checkRituals(
     errors.push(structural("rituals", "must be an array"));
     return;
   }
+  const seen = new Map<string, number>();
   rituals.forEach((ritual, i) => {
     const field = `rituals[${i}]`;
     if (!isRecord(ritual)) {
@@ -337,6 +374,7 @@ function checkRituals(
       errors.push(structural(field, "ritual entry requires a string id"));
       return;
     }
+    checkRepeatedId(seen, "rituals", i, id, errors);
     if (!idx.ritualIds.has(id)) {
       errors.push(unknownRef(field, id, "rituals"));
     }
@@ -376,7 +414,8 @@ function touchesSubtree(touched: string[], root: string): boolean {
  * `equipment.weapons[]`, `equipment.armor.{body,plug}`, `traits[]`,
  * `talents[]`, `rituals[]`. Absent fields are skipped
  * (defaulting is the schema's job); present fields are checked for
- * structural shape and strict id membership. `traditions[]` is
+ * structural shape, strict id membership and, in every array, unique
+ * ids (NB-86). `traditions[]` is
  * engine-derived (ES §traditions) and not validated here.
  *
  * @param character the merged character (defaults + payload, or stored

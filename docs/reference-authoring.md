@@ -214,7 +214,10 @@ The list is hand-picked; nothing derives it from the prose.
   `weapons.<locale>.json`, `"armor"` → `armor.<locale>.json`. New kinds
   arrive together with new item catalogs.
 - `count` is a positive integer; list an item once and raise `count`
-  rather than repeating it (the lint rejects duplicates).
+  rather than repeating it (the lint rejects duplicates). A character
+  holds each weapon id once (NB-86), so a future creation grant adds one
+  entry for any `count`: two short weapons are one `short_weapon` carried
+  in both hands.
 - Structural, not localized: the picker shows each item's `name` from
   its catalog in the reader's locale.
 - The engine never reads it. Granting the items when a character is

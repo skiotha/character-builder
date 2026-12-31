@@ -810,6 +810,155 @@ describe("PATCH /api/v1/characters/:id", () => {
   });
 });
 
+// NB-86: a catalog id names one entry per collection, on creation and on
+// every write touching that collection.
+describe("catalog-id uniqueness (NB-86)", () => {
+  const OWNER = "player-unique-ids";
+  const NATURAL = {
+    id: "natural_weapon",
+    name: "Natural Weapon",
+    type: "natural",
+    damage: 4,
+    qualities: ["own", "short"],
+  };
+  const TEST_WEAPON = {
+    id: "test-weapon",
+    name: "Test Weapon",
+    type: "melee",
+    damage: 6,
+    qualities: ["balanced"],
+  };
+
+  // Copies differ in tier / level: a repeat is rejected on id alone.
+  const repeats: Array<[string, string, unknown[]]> = [
+    [
+      "traits",
+      "traits[1]",
+      [
+        { id: "test-ability", tier: "novice", source: "ability" },
+        { id: "test-ability", tier: "adept", source: "ability" },
+      ],
+    ],
+    [
+      "talents",
+      "talents[1]",
+      [
+        { id: "test-boon", level: 1, source: "boon" },
+        { id: "test-boon", level: 2, source: "boon" },
+      ],
+    ],
+    [
+      "rituals",
+      "rituals[1]",
+      [
+        { id: "test-ritual", level: 1 },
+        { id: "test-ritual", level: 2 },
+      ],
+    ],
+    [
+      "equipment.weapons",
+      "equipment.weapons[2]",
+      [NATURAL, TEST_WEAPON, { ...TEST_WEAPON, damage: 8 }],
+    ],
+  ];
+
+  function patch(id: string, updates: unknown[]): Promise<Response> {
+    return fetch(`${BASE}/api/v1/characters/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-player-id": OWNER },
+      body: JSON.stringify({ updates }),
+    });
+  }
+
+  for (const [path, offending, value] of repeats) {
+    it(`rejects a repeated id in ${path} on POST with 400`, async () => {
+      const [root, leaf] = path.split(".") as [string, string?];
+      const base = makeCharacter();
+      const overrides = leaf
+        ? { [root]: { ...(base[root] as object), [leaf]: value } }
+        : { [root]: value };
+      const res = await fetch(`${BASE}/api/v1/characters`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-player-id": OWNER },
+        body: JSON.stringify(creationPayload(overrides, OWNER)),
+      });
+      assert.equal(res.status, 400);
+      const body = (await res.json()) as {
+        details: Array<{ field: string; error: string }>;
+      };
+      assert.ok(
+        body.details.some(
+          (e) => e.field === offending && /duplicate/.test(e.error),
+        ),
+        JSON.stringify(body.details),
+      );
+    });
+
+    it(`rejects a repeated id in ${path} on PATCH with 422`, async () => {
+      const { id } = await createTestCharacter(undefined, OWNER);
+      const res = await patch(id, [{ field: path, value }]);
+      assert.equal(res.status, 422);
+      const body = (await res.json()) as {
+        errors: Array<{ field: string; error: string }>;
+      };
+      assert.ok(
+        body.errors.some(
+          (e) => e.field === offending && /duplicate/.test(e.error),
+        ),
+        JSON.stringify(body.errors),
+      );
+    });
+  }
+
+  it("rejects a repeat smuggled in through a parent-object write", async () => {
+    const { id } = await createTestCharacter(undefined, OWNER);
+    const res = await patch(id, [
+      { field: "equipment", value: { weapons: [NATURAL, NATURAL] } },
+    ]);
+    assert.equal(res.status, 422);
+  });
+
+  it("upgrades by replacing the learned entry", async () => {
+    const { id } = await createTestCharacter(
+      { traits: [{ id: "test-ability", tier: "novice", source: "ability" }] },
+      OWNER,
+    );
+    const res = await patch(id, [
+      {
+        field: "traits",
+        value: [{ id: "test-ability", tier: "adept", source: "ability" }],
+      },
+    ]);
+    assert.equal(res.status, 200, await res.clone().text());
+    const body = (await res.json()) as {
+      character: { traits: Array<{ id: string; tier: string }> };
+    };
+    assert.deepEqual(
+      body.character.traits.map((t) => [t.id, t.tier]),
+      [["test-ability", "adept"]],
+    );
+  });
+
+  it("lets main-hand and off-hand reference the same weapon", async () => {
+    const { id } = await createTestCharacter(undefined, OWNER);
+    const res = await patch(id, [
+      { field: "equipment.weapons", value: [NATURAL, TEST_WEAPON] },
+      {
+        field: "combat.carried",
+        value: [{ weaponIndex: 1 }, { weaponIndex: 1 }, { weaponIndex: 0 }],
+      },
+    ]);
+    assert.equal(res.status, 200, await res.clone().text());
+    const body = (await res.json()) as {
+      character: { combat: { carried: Array<{ weaponIndex: number } | null> } };
+    };
+    assert.deepEqual(
+      body.character.combat.carried.map((slot) => slot?.weaponIndex),
+      [1, 1, 0],
+    );
+  });
+});
+
 describe("DELETE /api/v1/characters/:id", () => {
   it("soft-deletes as owner and returns 200", async () => {
     const char = await createTestCharacter(

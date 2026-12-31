@@ -151,7 +151,9 @@ the form works, but the API is faster for a test fixture:
    catalog clones with `id` / `name` / `type` / `damage` / `qualities`
    (e.g. `two_handed_sword`; `war_claws` is a second own-quality weapon).
    Traits: `{ id, tier, source }` with a **catalog** id — it is `polearm`,
-   not `polearm-mastery`; unknown ids fail with `UNKNOWN_REFERENCE`.
+   not `polearm-mastery`; unknown ids fail with `UNKNOWN_REFERENCE`. Each
+   id appears once per array (NB-86): a weapon is listed once even when
+   both hands carry it.
 3. In the browser: `localStorage.setItem("x-player-id", "<token>")`, load
    `/#character/<id>` (the hash router renders it directly — no reload
    needed). The form should carry `data-role="owner"`.

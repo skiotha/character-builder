@@ -27,13 +27,6 @@
 - **Fix when scoped:** strip every path the role may not read, derived from the schema rather than a second list, wherever `sanitizeCharacterForRole` is used. First make `id` and `lastModified` public-readable: the client matches characters by id, and the traits-picker plan orders revisions by the stamp (S4-16), so stripping either would stop live updates on public sheets. Give the three derived collections schema entries (S4-19). Then check that the public sheet still renders with those fields missing.
 - **Status:** ⚠️ Open — confirmed 2026-12-22 by running the sanitizer for the public role and reading the components; not checked in the browser. Scheduled in the traits-picker plan's step 4d-i before opening the stream to signed-in non-owners (NB-82).
 
-### NB-86. Duplicate catalog ids can stack learned effects or make weapon selection ambiguous
-- **Where:** `src/models/reference-validation.mts` `checkTraits`, `checkTalents` and `checkWeapons` validate each entry independently. The equipment picker excludes owned ids, but that is a client convention only.
-- **Impact:** repeated learned entries can stack grants. A queued removal or slot assignment by weapon id cannot distinguish two copies. The planned queue must not use a shifting array index as identity either.
-- **Reproduction:** two novice `exceptional-attribute-quick` entries gave Quick +2 in the 2026-12-22 traits review. On 2026-12-27 an owner PATCH adding two copies of `test-weapon` beside `natural_weapon` returned 200; both persisted. The analogous talent path was identified by inspection.
-- **Fix when scoped:** reject repeated ids within each of `traits`, `talents` and `equipment.weapons` on creation and on writes touching that collection. Upgrades replace an existing learned entry. This does not restrict multiple slots referencing one weapon or introduce inventory instance ids.
-- **Status:** ⚠️ Open — reproduced for traits and weapons. Scheduled in the traits-picker plan's step 4a-i-c, before the client queue.
-
 ### NB-88. Parent-object PATCH skips nested field constraints
 - **Where:** `src/models/validation.mts` `validateCharacterUpdate` checks the submitted field and affected cross-field hooks, not each supplied descendant's schema. This is distinct from write permissions (NB-48).
 - **Impact:** the same input can be rejected as a leaf and persisted through its parent. On an isolated server, `background.age = -1` returned 422; `background = { age: -1 }` returned 200 and stored −1. An array also satisfies `typeof value === "object"`. XP now checks both merged leaves separately (NB-84).

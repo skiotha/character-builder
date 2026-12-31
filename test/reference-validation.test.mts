@@ -218,4 +218,39 @@ describe("validateCatalogRefs", () => {
       errors.some((e) => e.code === "VALIDATION" && /level/.test(e.error)),
     );
   });
+
+  // ── repeated ids (NB-86) ────────────────────────────────────────
+
+  it("flags every later copy of a repeated id, pointing at the first", async () => {
+    const errors = await validateCatalogRefs({
+      traits: [
+        { id: "acrobatics", tier: "novice", source: "ability" },
+        { id: "break-will", tier: "novice", source: "spell" },
+        { id: "acrobatics", tier: "master", source: "ability" },
+        { id: "acrobatics", tier: "adept", source: "ability" },
+      ],
+    });
+    assert.deepEqual(
+      errors.map((e) => [e.field, e.code]),
+      [
+        ["traits[2]", "VALIDATION"],
+        ["traits[3]", "VALIDATION"],
+      ],
+    );
+    assert.match(errors[0]!.error, /"acrobatics".*traits\[0\]/);
+  });
+
+  it("flags a repeated id even when it does not resolve in the catalog", async () => {
+    const errors = await validateCatalogRefs({
+      rituals: [
+        { id: "no-such-ritual", level: 1 },
+        { id: "no-such-ritual", level: 2 },
+      ],
+    });
+    assert.ok(
+      errors.some(
+        (e) => e.field === "rituals[1]" && /duplicate/.test(e.error),
+      ),
+    );
+  });
 });

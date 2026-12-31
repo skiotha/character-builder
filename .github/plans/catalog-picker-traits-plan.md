@@ -4,8 +4,8 @@
 [`catalog-picker-dialog-plan.md`](./catalog-picker-dialog-plan.md) at the
 step-4 readiness review; decisions S4-1 – S4-21 below, amended again
 2026-12-27 after checking the write path and 2026-12-28 at the bug
-triage. Sub-steps 4a-i-a and 4a-i-b
-are done; 4a-i-c is next.
+triage. Sub-steps 4a-i-a – 4a-i-c
+are done; 4a-ii-a is next.
 **Owner:** user (design authority, reviews every sub-step in the browser,
 commits) + agent (implementation, browser checks)
 **Session note:** sessions start cold. This file is the hand-off for
@@ -513,6 +513,26 @@ a column names an item.
     still reference one weapon.
   - NB-86 moves to `resolved.md`. Typecheck and tests green.
 
+  > ✅ **Completed 2026-12-31.** Divergences from the text above:
+  > - **Rituals too (widened with the user).** `checkRituals` rejects a
+  >   repeated id like the other three; a duplicate learned ritual makes
+  >   no more sense than a duplicate trait.
+  > - **Error shape.** Every later copy gets a `VALIDATION` error on its
+  >   own index (`traits[2]`), naming the first copy's index and telling
+  >   the caller to replace that entry. No new error code: S4-7 shows
+  >   `errors[].error` and nothing branches on the code. The check runs
+  >   on any string id, before catalog membership.
+  > - **Weapon copies logged as a design item.** Unique weapon ids mean a
+  >   plain and an enchanted copy of one weapon cannot be owned together.
+  >   This was accepted in S4-15; at the user's request it is recorded in
+  >   `docs/roadmap.md` ("Distinct copies of one catalog weapon") for a
+  >   look after this plan.
+  > - **`startingEquipment` note.** `docs/reference-authoring.md` now says
+  >   a future creation grant adds one entry for any `count` (Twin
+  >   Attack's two short weapons are one `short_weapon` in both hands).
+  > - **Docs:** the validator's header and JSDoc, `docs/data-contracts.md`,
+  >   `docs/bot-integration.md` and the **ui-navigation-playbook** mirrors.
+
 - **4a-ii-a — Client freshness and queue core (the gate).** Decisions
   S4-5, S4-9, S4-16.
   1. **NB-65, confirm / deny:** Playwright on the dev server with
@@ -922,7 +942,7 @@ column (it cites the roadmap item).
 
 - [x] 4a-i-a — Character files and stamps: NB-85
 - [x] 4a-i-b — Locked character mutations: NB-61, NB-84, portrait upload
-- [ ] 4a-i-c — Catalog-id uniqueness: NB-86
+- [x] 4a-i-c — Catalog-id uniqueness: NB-86
 - [ ] 4a-ii-a — Client freshness and queue core: NB-65 gate,
   `getQualities()`
 - [ ] 4a-ii-b — Sheet writers on the queue; router: NB-52, NB-55

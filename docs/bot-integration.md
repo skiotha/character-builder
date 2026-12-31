@@ -199,7 +199,9 @@ Catalog membership is **strict** (data-contracts §1.1 "Validation
 contract"): any id the bot writes into `equipment.weapons[]`,
 `equipment.armor.*`, `traits[]`, `talents[]`, `rituals[]`, or
 `traditions[]` — and every item `qualities[]` id — must resolve in the
-website's `reference/` catalogs. The bot must not invent items. Failed
+website's `reference/` catalogs. The bot must not invent items, and an
+id appears at most once in each of those arrays (an upgrade replaces the
+entry). Failed
 PATCHes return **422** (all-or-nothing) naming the offending field;
 derived fields (per-slot combat values, `flags`, `specialAttacks`,
 `reactions`, secondaries, `primaryEffective`) are rejected on write —

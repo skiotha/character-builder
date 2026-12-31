@@ -280,6 +280,10 @@ of truth and neither the website UI nor sibling apps may invent items:
   `traits[]`, `talents[]`, `rituals[]`, and `traditions[]` must resolve in
   its catalog; every item `qualities[]` id must resolve in the quality
   registry (ADR-016).
+- An id appears at most once in each of `equipment.weapons[]`,
+  `traits[]`, `talents[]` and `rituals[]` (NB-86): an upgrade replaces
+  the learned entry. Several `combat.carried` slots may still reference
+  one weapon.
 - Structural rules ride along: armor entry `slot` must match its position;
   trait `tier ∈ {novice, adept, master}` with `source` consistent with
   where the id resolved; talent `level` within `1..levels` from the
