@@ -7,21 +7,27 @@
  *   - Off-hand  (carried weapon, optional)
  *   - Own       (innate weapon, required, must have `own` quality)
  *
- * Each slot has a <select> populated from `equipment.weapons[]`. The
- * main-hand and off-hand dropdowns include an "— empty —" option; the
- * own slot is filtered to weapons that carry the `own` quality (the
- * server seeds `natural_weapon` on creation so this list is never empty).
+ * Each slot has a <select> populated from `equipment.weapons[]`, one
+ * option per weapon id. The main-hand and off-hand dropdowns include an
+ * "— empty —" option; the own slot is filtered to weapons that carry the
+ * `own` quality (the server seeds `natural_weapon` on creation so this list
+ * is never empty).
  *
- * On change the whole `combat.carried` tuple is PATCHed back as stripped
- * `{ weaponIndex }` entries; the element re-renders from the response via
- * its deps (ADR-017 §deps). Per-slot derived fields (`attackAttribute`,
- * `baseDamage`, `bonusDamage`, `qualities`) are pure recalc output — shown
- * read-only below the dropdown but never written.
+ * A change queues "this slot holds this weapon id" (or nothing) on
+ * `api.writeQueues`. The builder resolves the id to its index in the newest
+ * revision when the write is sent, so a removal queued just before cannot
+ * shift the pick onto another weapon (NB-65). The other two slots are
+ * written back as that revision holds them, stripped to `{ weaponIndex }`.
+ * The element re-renders from the response via its deps (ADR-017 §deps).
+ * Per-slot derived fields (`attackAttribute`, `baseDamage`, `bonusDamage`,
+ * `qualities`) are pure recalc output — shown read-only below the dropdown
+ * but never written.
  */
 
 import * as api from "api";
-import { setCurrentCharacter } from "../state.mjs";
 import { NagaraElement, componentFactory, isWritable } from "./base.mjs";
+import { reportWriteOutcome } from "../utils/sheet-writes.mjs";
+import { planCarrySlot } from "../utils/weapons.mjs";
 
 const SLOT_LABELS = ["Main-hand", "Off-hand", "Own"];
 const EMPTY_OPTION = "— empty —";
@@ -77,14 +83,16 @@ class WeaponSlotsElement extends NagaraElement {
       if (isOwnSlot && !qualities.includes("own")) continue;
 
       const option = document.createElement("option");
-      option.value = String(w);
+      option.value = weapon.id;
       option.textContent = weapon.name || `(weapon ${w})`;
       if (slot && slot.weaponIndex === w) option.selected = true;
       select.appendChild(option);
     }
 
     if (writable) {
-      select.addEventListener("change", () => this.#onSlotChange());
+      select.addEventListener("change", () =>
+        this.#onSlotChange(index, select.value === "" ? null : select.value),
+      );
     }
     li.appendChild(select);
 
@@ -92,28 +100,22 @@ class WeaponSlotsElement extends NagaraElement {
     return li;
   }
 
-  async #onSlotChange() {
-    const carried = [null, null, null];
-
-    for (const sel of this.querySelectorAll("select[data-slot]")) {
-      const i = Number(sel.dataset.slot);
-      carried[i] = sel.value === "" ? null : { weaponIndex: Number(sel.value) };
-    }
-
-    try {
-      const result = await api.patchCharacter(this.character.id, [
-        { field: "combat.carried", value: carried },
-      ]);
-      // The sheet may have been torn down (and its state cleared) meanwhile.
-      if (!this.isConnected) return;
-      if (result.success) {
-        setCurrentCharacter(result.character);
-      } else {
-        console.error("[weapon-slots] PATCH failed:", result.error);
-      }
-    } catch (err) {
-      console.error("[weapon-slots] PATCH error:", err);
-    }
+  /**
+   * Queue the slot's new weapon; a newer pick for the same slot replaces a
+   * waiting one. Anything but a save reverts the selects and shows the notice.
+   * @param {number} slot
+   * @param {string | null} weaponId
+   */
+  async #onSlotChange(slot, weaponId) {
+    const outcome = await api.writeQueues.enqueue(
+      this.character.id,
+      (character) => planCarrySlot(character, slot, weaponId),
+      { key: `combat.carried.${slot}` },
+    );
+    if (outcome.status === "replaced") return;
+    reportWriteOutcome(this, outcome, SLOT_LABELS[slot]);
+    // The sheet may have been torn down (and its state cleared) meanwhile.
+    if (this.isConnected && outcome.status !== "saved") this.update();
   }
 }
 

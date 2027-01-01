@@ -9,6 +9,7 @@ import {
   setCurrentCharacter,
 } from "../state.mjs";
 import { updateFieldValue, createViewNav } from "../utils/dom.mjs";
+import { createWriteNotice } from "../utils/sheet-writes.mjs";
 
 // Only native controls are bound to the leaf update path (ADR-017 §leaf-binding);
 // component hosts manage their own updates.
@@ -69,6 +70,7 @@ export async function renderCharacter(container, params) {
     container.appendChild(createViewNav());
 
     container.appendChild(form);
+    container.appendChild(createWriteNotice());
 
     unsubscribes = bindFieldsToState(container);
     enhanceElement(container);

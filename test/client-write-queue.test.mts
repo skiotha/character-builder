@@ -415,20 +415,21 @@ describe("createWriteQueues", () => {
     assert.equal(queues.snapshot("c1"), null);
   });
 
-  it("keeps an outstanding PATCH across teardown and a returning sheet's slower GET", () => {
-    const { queues } = fakeTransport();
+  it("keeps an outstanding PATCH across teardown and a returning sheet's slower GET", async () => {
+    const { queues, sends } = fakeTransport();
     queues.retain("c1"); // original sheet
     queues.offer(revision(0, ["a"]));
-    queues.retain("c1"); // direct PATCH
+    const write = queues.enqueue("c1", setValue("x"));
     queues.release("c1");
     queues.retain("c2");
     queues.offer(revision(1, ["b"], "c2"));
-    queues.offer(revision(2, ["a", "x"]));
+    queues.offer(revision(2, ["a", "x"])); // SSE echo while viewing c2
     assert.deepEqual(queues.snapshot("c2"), revision(1, ["b"], "c2"));
 
     queues.release("c2");
     queues.retain("c1"); // returning sheet, GET still pending
-    queues.release("c1"); // PATCH settles
+    sends[0]!.answer.resolve(saved(2, ["a", "x"]));
+    assert.equal((await write).status, "saved");
     assert.equal(queues.offer(revision(1, ["a"])), false);
     assert.deepEqual(queues.snapshot("c1"), revision(2, ["a", "x"]));
     queues.release("c1");

@@ -43,9 +43,11 @@ were ironed out or register a new bug.
 - Routes needing a player token (`#dashboard`, `#character/new`) fall back
   to the welcome view without one; `#character/<id>` renders for anyone,
   as `data-role="public"` when no token matches.
-- **NB-52:** a hash change that arrives while a view is still loading is
-  dropped (URL and view desync). Wait for the sheet to render before the
-  next navigation; don't chain two quick `goto` / `#home` clicks.
+- A hash change made while a view is still loading is routed once that
+  load settles (NB-52), so a quick `goto` / `#home` chain ends on the last
+  hash. An unknown pathname (`/randomstring#dashboard`) is rewritten to
+  `/` on load, keeping the query and hash (NB-55); `/index.html` is left
+  as is.
 
 ## Creating a character
 
@@ -75,6 +77,20 @@ were ironed out or register a new bug.
   changes nothing (structural diff), so expect **one** `updated` flash per
   changed leaf and **one** `render` per affected `nagara-*` host — not two.
   A remote update never overwrites a field that is mid-edit (`data-editing`).
+- **Every sheet PATCH goes through the per-character queue**
+  (`api.writeQueues`): one PATCH in flight per character, each built from
+  the newest revision when it is sent. A field can be edited again while
+  its save is pending (`aria-busy` meanwhile); a newer edit of the same
+  field replaces a save that is still waiting, so only the latest goes
+  out. To make writes overlap in Playwright, hold the PATCH **request**
+  (sleep, then `route.continue()`); holding only the response lets the
+  SSE echo refresh state between clicks.
+- **A write that does not land reverts its control** to the saved value
+  and shows one line in `p.write-notice` (`role="alert"`, fixed at the
+  bottom centre of the viewport). A 422 shows the field's error; a slot
+  pick whose weapon was removed while it waited sends nothing; a lost
+  response refetches the character once. The next save that lands clears
+  the line. It is interim, until the roadmap's announcements component.
 - **Overlay intercepts are common** (unadapted CSS): e.g. the
   character-name block can swallow clicks aimed at Location. If a click is
   intercepted: click the field's `<label>` instead (labels forward
@@ -86,10 +102,12 @@ were ironed out or register a new bug.
 - **Portrait upload works on the sheet** for owner / DM: `setInputFiles` on
   `#portrait-input` (inside `<nagara-portrait>`) → one `POST …/portrait`
   then one PATCH carrying six leaves (`portrait.crop.{x,y,scale,rotation}`,
-  `portrait.dimensions.{width,height}`); a mouse drag or wheel on the drop
-  zone fires one more six-leaf PATCH after ~300 ms. Don't PATCH
-  `portrait.crop` wholesale — the node has no permissions and the server
-  rejects it. The uploading tab keeps its blob preview until you navigate
+  `portrait.dimensions.{width,height}`) unless all six already match.
+  A drag or wheel settles after ~300 ms or on leaving the sheet. Gestures
+  during upload wait for the POST to succeed, even after navigation.
+  A rejected or unconfirmed crop restores the preview and the next gesture's
+  starting point to the saved or refetched crop, without overwriting a newer
+  gesture. The uploading tab keeps its blob preview until you navigate
   away; assert the server `src` / transform in a **second** tab. Public
   role: the file input is `disabled`. Re-cropping an already-saved portrait
   is not wired yet (Chunk I).
@@ -160,7 +178,9 @@ the form works, but the API is faster for a test fixture:
 4. Useful probes: a `MutationObserver` on every `[data-path]` element
    watching `class` for the `updated` flash lists exactly which elements a
    state update touched; `selectOption` on
-   `[data-path="combat.carried"] select[data-slot="0"]` fires a real PATCH.
+   `[data-path="combat.carried"] select[data-slot="0"]` with a weapon id
+   (`stiletto`; `""` empties a hand slot) fires a real PATCH that stores
+   the weapon's index.
    To count host renders without touching source, wrap `render` on each
    `customElements.get("nagara-*").prototype` from `page.evaluate` (it is
    looked up dynamically); wrapping `connectedCallback` /

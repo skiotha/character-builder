@@ -3,7 +3,7 @@ import { getPlayerToken, isDM } from "state";
 
 let currentView = null;
 let rootElement = null;
-let isNavigating = false;
+let routing = false;
 
 const routes = {
   "": {
@@ -45,43 +45,69 @@ export function navigate(path) {
   }
 }
 
+/**
+ * Start routing into `root` on every hash change. The server answers any
+ * unknown pathname with the app (`serveClient`'s fallback) and routes are
+ * hash-only, so the address is first rewritten to the application root,
+ * keeping query and hash (NB-55): `/randomstring#dashboard` → `/#dashboard`.
+ * Static files, the API and the dev gallery never load the app.
+ * @param {HTMLElement} root
+ * @returns {void}
+ */
 export function init(root) {
   rootElement = root;
+
+  const { pathname, search, hash } = window.location;
+  if (pathname !== "/" && pathname !== "/index.html") {
+    history.replaceState(history.state, "", `/${search}${hash}`);
+  }
+
   window.addEventListener("hashchange", () => handleRoute());
 }
 
+/**
+ * Render the route of the current hash, cleaning up the view it replaces.
+ * A hash change that arrives while a view is loading is not dropped
+ * (NB-52): once the load settles, the hash is compared with the one it was
+ * loaded for and routing runs again, so the new view replaces (and cleans
+ * up) the one that just finished.
+ * @returns {Promise<void>}
+ */
 async function handleRoute() {
-  // NB-52: a hash change landing during the await below is dropped.
-  if (isNavigating) return;
+  if (routing) return;
 
-  isNavigating = true;
+  routing = true;
   try {
-    const path = window.location.hash.slice(1);
-
-    let route = matchRoute(path);
-
-    if (!route) {
-      console.warn(`No route found for path: ${path}, using default`);
-      route = { ...routes[""], pattern: "" };
-    } else if (route.auth && !getPlayerToken() && !isDM()) {
-      console.warn(`Route ${path} requires a player; showing start page`);
-      route = { ...routes[""], pattern: "" };
-    }
-
-    const params = extractParams(route.pattern, path);
-
-    if (currentView && currentView.cleanup) {
-      currentView.cleanup();
-    }
-
-    currentView = {
-      cleanup: await route.view(rootElement, params),
-    };
+    let path;
+    do {
+      path = window.location.hash.slice(1);
+      await renderRoute(path);
+    } while (window.location.hash.slice(1) !== path);
   } finally {
-    setTimeout(() => {
-      isNavigating = false;
-    }, 0);
+    routing = false;
   }
+}
+
+async function renderRoute(path) {
+  let route = matchRoute(path);
+
+  if (!route) {
+    console.warn(`No route found for path: ${path}, using default`);
+    route = { ...routes[""], pattern: "" };
+  } else if (route.auth && !getPlayerToken() && !isDM()) {
+    console.warn(`Route ${path} requires a player; showing start page`);
+    route = { ...routes[""], pattern: "" };
+  }
+
+  const params = extractParams(route.pattern, path);
+
+  if (currentView && currentView.cleanup) {
+    currentView.cleanup();
+  }
+
+  currentView = {
+    cleanup: await route.view(rootElement, params),
+  };
 }
 
 function matchRoute(path) {

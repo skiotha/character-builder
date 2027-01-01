@@ -11,9 +11,16 @@
  *   stored entry is exactly what the H.2 catalog validator accepts.
  * - `natural_weapon` is permanent in `equipment.weapons[]`; it is never
  *   offered for adding and is the fallback target of the own slot.
+ * - The `plan*` builders are the weapon writers' send-time builders for
+ *   `api.writeQueues` (NB-65): they take the newest character when the write
+ *   is sent and name weapons by id, which is unique within
+ *   `equipment.weapons` (NB-86). An earlier queued write may have shifted
+ *   the indices that `combat.carried` stores.
  */
 
 export const NATURAL_WEAPON_ID = "natural_weapon";
+const WEAPONS_PATH = "equipment.weapons";
+const CARRIED_PATH = "combat.carried";
 const OWN_SLOT = 2;
 
 /**
@@ -93,9 +100,97 @@ export function remapCarriedAfterRemove(
 }
 
 /**
+ * Build the write that adds a catalog weapon. Adding one the character
+ * already owns is nothing to do (a double click, or another client added it).
+ * @param {object} character - Newest revision when the write is sent
+ * @param {object} entry - Raw catalog entry
+ * @returns {{ type: "send", updates: { field: string, value: * }[] } | { type: "nothing" }}
+ */
+export function planAddWeapon(character, entry) {
+  const weapons = weaponsOf(character);
+  if (weapons.some((weapon) => weapon?.id === entry.id)) {
+    return { type: "nothing" };
+  }
+  return {
+    type: "send",
+    updates: [{ field: WEAPONS_PATH, value: [...weapons, projectCatalogWeapon(entry)] }],
+  };
+}
+
+/**
+ * Build the write that removes a weapon by id, re-mapping `combat.carried`
+ * in the same PATCH so no slot dangles (ADR-014). A weapon that is already
+ * gone is nothing to do; the natural weapon is never removed.
+ * @param {object} character - Newest revision when the write is sent
+ * @param {string} weaponId
+ * @returns {{ type: "send", updates: { field: string, value: * }[] } | { type: "nothing" } | { type: "stale", reason: string }}
+ */
+export function planRemoveWeapon(character, weaponId) {
+  if (weaponId === NATURAL_WEAPON_ID) {
+    return { type: "stale", reason: "the natural weapon cannot be removed" };
+  }
+  const weapons = weaponsOf(character);
+  const index = weapons.findIndex((weapon) => weapon?.id === weaponId);
+  if (index < 0) return { type: "nothing" };
+
+  const remaining = weapons.filter((_, i) => i !== index);
+  return {
+    type: "send",
+    updates: [
+      { field: WEAPONS_PATH, value: remaining },
+      {
+        field: CARRIED_PATH,
+        value: remapCarriedAfterRemove(character?.combat?.carried, index, remaining),
+      },
+    ],
+  };
+}
+
+/**
+ * Build the write that puts a weapon (by id) in one slot, or empties a hand
+ * slot. The other two slots keep what the newest revision holds. A weapon
+ * no longer owned makes the write stale; the slot already holding it is
+ * nothing to do.
+ * @param {object} character - Newest revision when the write is sent
+ * @param {number} slot - 0 main-hand, 1 off-hand, 2 own
+ * @param {string | null} weaponId - `null` empties a hand slot
+ * @returns {{ type: "send", updates: { field: string, value: * }[] } | { type: "nothing" } | { type: "stale", reason: string }}
+ */
+export function planCarrySlot(character, slot, weaponId) {
+  const carried = stripCarried(character?.combat?.carried);
+  let next = null;
+
+  if (weaponId === null) {
+    if (slot === OWN_SLOT) {
+      return { type: "stale", reason: "the own slot cannot be empty" };
+    }
+  } else {
+    const index = weaponsOf(character).findIndex(
+      (weapon) => weapon?.id === weaponId,
+    );
+    if (index < 0) {
+      return { type: "stale", reason: "that weapon is no longer in the weapons list" };
+    }
+    next = { weaponIndex: index };
+  }
+
+  if ((carried[slot]?.weaponIndex ?? null) === (next?.weaponIndex ?? null)) {
+    return { type: "nothing" };
+  }
+  carried[slot] = next;
+  return { type: "send", updates: [{ field: CARRIED_PATH, value: carried }] };
+}
+
+function weaponsOf(character) {
+  return Array.isArray(character?.equipment?.weapons)
+    ? character.equipment.weapons
+    : [];
+}
+
+/**
  * Catalog entries the picker may offer: everything not already present in
- * `equipment.weapons[]` by `id`. Duplicates are legal for the server but
- * meaningless to the player, so they are filtered here.
+ * `equipment.weapons[]` by `id`. The server rejects a repeated id (NB-86),
+ * so owned entries are filtered here.
  * @param {object[]} catalog - Raw catalog entries
  * @param {object[]|undefined} weapons - Stored `equipment.weapons`
  * @returns {object[]} Entries available to add, catalog order preserved

@@ -11,6 +11,8 @@
  * - Plug pieces carry `armor: 0` by convention — the engine reads
  *   mitigation only from the body piece (ES §secondaries); a plug
  *   contributes solely through its qualities.
+ * - `planArmorSlot` is the slot writer's send-time builder for
+ *   `api.writeQueues` (NB-65).
  */
 
 /**
@@ -56,4 +58,20 @@ export function catalogEntriesForSlot(catalog, slot) {
   return catalog.filter(
     (entry) => /** @type {{ slot?: string }|null} */ (entry)?.slot === slot,
   );
+}
+
+/**
+ * Build the write that equips a projected piece in a slot, or empties it.
+ * The slot already holding that catalog id (or already empty) is nothing
+ * to do.
+ * @param {object} character - Newest revision when the write is sent
+ * @param {string} path - Slot path, e.g. `equipment.armor.body`
+ * @param {{ id: string } | null} piece - From `projectCatalogArmor`, or `null`
+ * @returns {{ type: "send", updates: { field: string, value: * }[] } | { type: "nothing" }}
+ */
+export function planArmorSlot(character, path, piece) {
+  const held = character?.equipment?.armor?.[armorSlotFromPath(path)];
+  const heldId = typeof held?.id === "string" ? held.id : null;
+  if (heldId === (piece?.id ?? null)) return { type: "nothing" };
+  return { type: "send", updates: [{ field: path, value: piece }] };
 }

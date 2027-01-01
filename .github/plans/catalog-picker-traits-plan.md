@@ -4,8 +4,8 @@
 [`catalog-picker-dialog-plan.md`](./catalog-picker-dialog-plan.md) at the
 step-4 readiness review; decisions S4-1 – S4-21 below, amended again
 2026-12-27 after checking the write path and 2026-12-28 at the bug
-triage. Sub-steps 4a-i-a – 4a-ii-a
-are done; 4a-ii-b is next.
+triage. Sub-steps 4a-i-a – 4a-ii-b
+are done; 4b-i is next.
 **Owner:** user (design authority, reviews every sub-step in the browser,
 commits) + agent (implementation, browser checks)
 **Session note:** sessions start cold. This file is the hand-off for
@@ -71,10 +71,13 @@ one short file. The parent's step 4 is now a pointer here.
   the sheet's lifetime. GET, PATCH and `sse/characterStream.mjs` feed
   revisions to the queue; only the open id updates `public/state.mjs`.
   Both use `utils/revision.mjs` (ADR-017 §revision-order) before the
-  state's structural diff (ADR-017 §structural-diff). `behaviors/editable.mjs`
-  and `components/{equipment-list, weapon-slots, armor-slot, portrait}.mjs`
-  still send immediately through `api.patchCharacter` (ADR-017
-  §patch-helper); 4a-ii-b moves them to `api.writeQueues.enqueue`.
+  state's structural diff (ADR-017 §structural-diff). It is the only
+  PATCH path (ADR-017 §patch-helper): `behaviors/editable.mjs` and
+  `components/{equipment-list, weapon-slots, armor-slot, portrait}.mjs`
+  enqueue send-time builders (`planFieldSet`, `planAddWeapon`,
+  `planRemoveWeapon`, `planCarrySlot`, `planArmorSlot`, `planPortraitCrop`)
+  and pass the outcome to `reportWriteOutcome` in `utils/sheet-writes.mjs`, which
+  fills the sheet's interim `p.write-notice` line.
 - **Styles:** `public/common/picker.css` — `@layer picker`, every rule
   under `@scope (dialog.catalog-dialog)`, tokens on `:root`.
 - **Gallery:** `/__dev/catalog-picker/` under `npm run start:dev`
@@ -669,6 +672,62 @@ a column names an item.
   - NB-65 is resolved with regression tests; NB-52 and NB-55 move to
     `resolved.md`. Typecheck and tests green.
 
+  > ✅ **Completed 2027-01-01.** Divergences from the text above:
+  > - **Builders.** Pure and unit-tested: `planAddWeapon`,
+  >   `planRemoveWeapon` and `planCarrySlot` in `utils/weapons.mjs`,
+  >   `planArmorSlot` in `utils/armor.mjs`, `planPortraitCrop` in
+  >   `utils/portrait.mjs` and `planFieldSet` in the new
+  >   `utils/sheet-writes.mjs`. Each answers `send`, `nothing` when the
+  >   newest revision already holds the value, or `stale` when its target
+  >   is gone: a slot pick whose weapon was removed while it waited, or a
+  >   natural-weapon removal. Keys: `field:<path>`,
+  >   `combat.carried.<slot>`, the armor slot's path and `portrait.crop`.
+  >   Weapon add and remove carry no key, so every one is sent. The slot
+  >   selects' option values are now weapon ids.
+  > - **What a writer shows when a write does not land (chosen with the
+  >   user; the text above said nothing).** A rejected, stale or
+  >   unconfirmed write reverts its control to the saved state and shows
+  >   one line in a sheet-level `p.write-notice` (`role="alert"`, fixed
+  >   at the bottom of the viewport); the next saved write clears it. The
+  >   line is interim. At the user's request the roadmap gained Phase 8
+  >   "Player announcements component", cited by
+  >   `TODO(player-announcements)` in `sheet-writes.mjs`. The line had to
+  >   shield itself from the legacy global drop cap
+  >   (`p:first-of-type::first-letter`).
+  > - **`api.patchCharacter` removed (chosen with the user).** The queue
+  >   is the only PATCH path. ADR-017 §6 and `§patch-helper` are amended in
+  >   place, together with the §4 sentence on snapshot lifetime, the
+  >   `AGENTS.md` summary and `docs/architecture.md` §4.3. NB-60's and
+  >   NB-62's **Where:** lines now name `sendPatch`.
+  > - **Editable fields** no longer lock while saving. A field can be
+  >   edited again while its save is pending (`aria-busy` meanwhile), and
+  >   a newer edit replaces a save that is still waiting. Only the newest
+  >   save of a field reverts it.
+  > - **Portrait crop.** Gestures during upload are staged until the POST
+  >   succeeds. Leaving the sheet flushes a pending gesture. A rejected
+  >   or unconfirmed crop restores the latest saved or refetched crop in
+  >   both the preview and the pan/zoom handler, unless a newer gesture
+  >   has taken over.
+  > - **NB-55 (approach chosen with the user):** `router.init` rewrites
+  >   any pathname other than `/` and `/index.html` with
+  >   `history.replaceState` when the app loads, instead of on the next
+  >   navigation. A typo URL is corrected before anything renders, and
+  >   history gets no extra entry.
+  > - **NB-52** is fixed by a loop in `handleRoute`: render, then route
+  >   again while the hash differs. The `setTimeout(0)` guard release was
+  >   a leftover from an older router and is gone. The initial deep-link
+  >   GET in `app.mjs` runs outside that loop; startup now checks the
+  >   hash before applying its results or redirecting on error.
+  > - **Opportunistic (S4-10):** the `availableCatalogEntries` doc no
+  >   longer claims duplicate ids are accepted (NB-86);
+  >   `equipment-list`'s private `getNestedValue` gave way to the shared
+  >   `getPathValue`; `initEditable` and `editable.mjs` gained doc
+  >   comments. The playbook mirrors describe the queue, the notice, the
+  >   slot option values and the router fixes.
+  > - **For 4b-ii:** S4-7's alert line in the Traits panel can reuse
+  >   `describeWriteOutcome` for the 422's `errors[].error`, the stale
+  >   reason and the unconfirmed-save wording.
+
 - **4b-i — Picker model and learned-entry updates.** Decisions S4-8,
   S4-14, S4-17; inherited rules above.
   1. **Entry adapter** (pure, in `public/utils/`, tested in
@@ -991,7 +1050,8 @@ a column names an item.
 
 None yet. Every code-side `TODO(<scope>)` this plan adds is listed here.
 Expected not to belong here: `TODO(trait-recall)` at the dialog's spare
-column (it cites the roadmap item).
+column and `TODO(player-announcements)` in `public/utils/sheet-writes.mjs`
+(both cite roadmap items).
 
 ## Progress
 
@@ -1000,7 +1060,7 @@ column (it cites the roadmap item).
 - [x] 4a-i-c — Catalog-id uniqueness: NB-86
 - [x] 4a-ii-a — Client freshness and queue core: NB-65 gate,
   `getQualities()`
-- [ ] 4a-ii-b — Sheet writers on the queue; router: NB-52, NB-55
+- [x] 4a-ii-b — Sheet writers on the queue; router: NB-52, NB-55
 - [ ] 4b-i — Picker model and learned-entry updates
 - [ ] 4b-ii — Picker dialog and learning, NB-66
 - [ ] 4c-i — Sheet card display (design D22)

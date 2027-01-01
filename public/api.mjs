@@ -11,8 +11,10 @@ const API_BASE = `${base}/api/v1`;
 // or a RU browser would persist RU display strings. EN is the project default.
 export const CATALOG_LOCALE = "en";
 
-// One queue per character for the life of this tab. A late response may
-// advance its own queue, never select a different sheet (ADR-017 §revision-order).
+// One queue per character for the life of this tab, and the only PATCH path:
+// sheet writers enqueue send-time builders (ADR-017 §patch-helper). A late
+// response may advance its own queue, never select a different sheet
+// (ADR-017 §revision-order).
 export const writeQueues = createWriteQueues({
   send: sendPatch,
   load: getCharacter,
@@ -135,31 +137,14 @@ export async function createCharacter(characterData) {
 }
 
 /**
- * PATCH a character (ADR-017 §patch-helper). Resolves with the parsed body on
- * any HTTP status — callers branch on `body.success`; network and abort errors
- * propagate untouched so callers can tell them apart.
- *
+ * The queue's PATCH transport (ADR-017 §patch-helper): attaches the player
+ * and DM headers and resolves with the HTTP status and parsed body on any
+ * status. Network and abort errors, and an unreadable body, reject.
  * @param {string} characterId
  * @param {{ field: string, value: * }[]} updates
  * @param {{ signal?: AbortSignal }} [options]
- * @returns {Promise<object>} Parsed response body
+ * @returns {Promise<{ status: number, body: object }>}
  */
-export async function patchCharacter(characterId, updates, options) {
-  // Direct writers still send immediately. Hold the id across navigation
-  // and offer the response even if the original host has disconnected.
-  writeQueues.retain(characterId);
-  try {
-    const { body } = await sendPatch(characterId, updates, options);
-    if (body?.success) {
-      writeQueues.offer(requireRevision(characterId, body.character));
-    }
-    return body;
-  } finally {
-    writeQueues.release(characterId);
-  }
-}
-
-/** Shared transport: the queue needs the HTTP status as well as the body. */
 async function sendPatch(characterId, updates, { signal } = {}) {
   const headers = { "Content-Type": "application/json" };
 
@@ -186,8 +171,10 @@ async function sendPatch(characterId, updates, { signal } = {}) {
 /**
  * Upload a portrait image for a character. Resolves with
  * the parsed body on any HTTP status — callers branch on `body.success`;
- * network errors propagate. The server stores the file and PATCHes
- * `portrait.path` / `portrait.status` itself; the crop is a separate PATCH.
+ * network errors propagate. The server stores the file and writes
+ * `portrait.path` / `portrait.status` itself; the crop is a separate,
+ * queued PATCH. The upload stays outside the queue so that a long upload
+ * does not hold back the sheet's other writes.
  *
  * @param {string} characterId
  * @param {File} file - Image file from an `<input type="file">` or drop

@@ -142,8 +142,8 @@ state with that snapshot, and renders the newest data with the GET's
 `_permissions`. These are request metadata even on an equal stamp (the
 first GET after creation). SSE and PATCH responses advance only their own
 queue; only the current id can update the sheet. Teardown and load failure
-release the view's hold. An outstanding direct PATCH or queued work keeps
-its own snapshot alive until settled; idle, unheld snapshots are discarded.
+release the view's hold. Queued work keeps its own snapshot alive until
+settled; idle, unheld snapshots are discarded.
 
 ### 5. Registry and renderer contract
 
@@ -156,21 +156,31 @@ Placeholder stubs for not-yet-implemented components remain plain elements
 
 ### 6. One transport helper
 
-`api.patchCharacter(id, updates)` and `api.writeQueues` share `sendPatch`
-in `public/api.mjs`, which attaches the `x-player-id` / `x-dm-id` headers
-once. Components and behaviors do not hand-roll `fetch` + headers.
+`api.writeQueues` is the client's only PATCH path. Its transport,
+`sendPatch` in `public/api.mjs`, attaches the `x-player-id` / `x-dm-id`
+headers once. Components and behaviors do not hand-roll `fetch` + headers.
 The same rule covers the one non-PATCH write the client makes: portrait
 uploads go through `api.uploadPortrait(id, file)` (multipart POST, same
-header handling), and the resulting crop is then written with
-`api.patchCharacter`. Both direct helpers resolve with the parsed body on
-any HTTP status — callers branch on `success`. Transport errors and
-unusable responses propagate.
+header handling), which resolves with the parsed body on any HTTP status —
+callers branch on `success`; transport errors propagate. The upload stays
+outside the queue, so a long upload does not hold back the sheet's other
+writes; the crop written after it is queued like any other write.
 
 Queued writes build from the newest snapshot at send time. The queue
 also receives the HTTP status: 4xx is a rejection, but a 5xx, timeout,
 lost response or unusable success leaves the outcome unknown. Refetch
 before another write builds; if that GET fails or returns an invalid
 revision, fail waiting writes rather than reuse a possibly stale copy.
+
+*Amended 2027-01-01 (NB-65):* **every sheet writer enqueues.** The editable
+fields, the equipment list, the weapon and armor slots and the portrait crop
+enqueue send-time builders. Field, slot and crop writes are keyed by what
+they write, so a newer one replaces one still waiting; weapon adds and
+removals carry no key, so each is sent. An in-flight write is never
+aborted. A builder answers that nothing needs sending when the newest
+revision already holds the value, or that the write is stale when its
+target is gone (a slot pick whose weapon was removed meanwhile). The direct
+`api.patchCharacter` helper is removed.
 
 ### 7. Amendment to ADR-009
 
@@ -201,7 +211,7 @@ renumbering a listed anchor is a breaking change for those citations.
 | `§structural-diff` | Change detection is structural: deep equality per leaf (arrays are leaves), notification of each changed leaf plus every ancestor and the root, none when nothing changed; `_`-prefixed top-level keys are excluded. |
 | `§revision-order` | A revision of the held character is adopted only when its `lastModified` is newer; equal is a duplicate, older is ignored, an unstamped character is refused. The client state and the write queue share this rule. |
 | `§leaf-binding` | The view binds only `input` / `select` / `textarea` / `output` elements carrying `data-path`; `updateFieldValue()` never targets a component host and skips controls with `data-editing`. |
-| `§patch-helper` | `api.patchCharacter` and `api.writeQueues` share one PATCH transport; no hand-rolled `fetch` + auth headers in components or behaviors. |
+| `§patch-helper` | `api.writeQueues` is the only PATCH path: sheet writers enqueue send-time builders on its one transport; no hand-rolled `fetch` + auth headers in components or behaviors. |
 
 ## Consequences
 

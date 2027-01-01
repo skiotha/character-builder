@@ -649,6 +649,14 @@ characters and reads `data/index.json` directly.
 - [ ] Refactor router: replace if/else chain with declarative route table
       (port pattern from `mychar`)
 - [ ] Client error handling: show user-facing errors for failed API calls
+- [ ] **Player announcements component.** One sheet-wide way to tell the
+      player what became of an action: toasts or a similar live-region
+      pattern for rejected saves, stale picks, unconfirmed writes and,
+      later, confirmations and remote changes. Needs a design round (DS)
+      first. Replaces the interim `p.write-notice` line the sheet writers
+      use today (`public/utils/sheet-writes.mjs`,
+      `TODO(player-announcements)`) and any other interim alert line
+      added before it. Pairs with "Client error handling" above.
 - [ ] Client offline resilience: detect disconnection, show status
 - [ ] SSE reconnection improvements: `Last-Event-ID` support, event IDs
       (see NB-64: explicit reconnect, refetch on open, "live updates off"

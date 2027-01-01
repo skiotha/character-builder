@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   armorSlotFromPath,
   catalogEntriesForSlot,
+  planArmorSlot,
   projectCatalogArmor,
 } from "../public/utils/armor.mjs";
 
@@ -91,5 +92,29 @@ describe("catalogEntriesForSlot", () => {
   it("returns an empty array for a missing catalog or unknown slot", () => {
     assert.deepEqual(catalogEntriesForSlot(null, "body"), []);
     assert.deepEqual(catalogEntriesForSlot(catalog, "head"), []);
+  });
+});
+
+// ── planArmorSlot ────────────────────────────────────────────────
+
+describe("planArmorSlot", () => {
+  const wearing = { equipment: { armor: { body: projectCatalogArmor(lightArmor), plug: null } } };
+
+  it("sends the projected piece, or null, to the slot path", () => {
+    const piece = projectCatalogArmor(plug);
+    assert.deepEqual(planArmorSlot(wearing, "equipment.armor.plug", piece), {
+      type: "send",
+      updates: [{ field: "equipment.armor.plug", value: piece }],
+    });
+    assert.deepEqual(planArmorSlot(wearing, "equipment.armor.body", null), {
+      type: "send",
+      updates: [{ field: "equipment.armor.body", value: null }],
+    });
+  });
+
+  it("has nothing to do when the slot already holds that id, or is already empty", () => {
+    const again = projectCatalogArmor(lightArmor);
+    assert.deepEqual(planArmorSlot(wearing, "equipment.armor.body", again), { type: "nothing" });
+    assert.deepEqual(planArmorSlot(wearing, "equipment.armor.plug", null), { type: "nothing" });
   });
 });

@@ -329,7 +329,8 @@ controls carrying `data-path` (ADR-017 §leaf-binding), and component hosts
 re-render solely through their declared `deps` (ADR-017 §deps). A host with
 `deps = []` (`<nagara-character-name>`) owns no state subscription — its
 inner `<input data-path>` is a native leaf the view binds like any other.
-Direct PATCHes and the queue share the API transport (ADR-017 §patch-helper).
+Every sheet writer enqueues a send-time builder on `api.writeQueues`, the only
+PATCH path (ADR-017 §patch-helper); the portrait upload stays outside it.
 A late response can advance its own queue but not repopulate cleared state
 or replace another sheet. Disconnected hosts skip their own UI work. The
 snapshot is released once neither the view nor outstanding work needs it.

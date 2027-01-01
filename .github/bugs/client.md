@@ -23,16 +23,6 @@
 - **Fix if confirmed:** reconnect explicitly with backoff when the stream closes, refetch the character on every (re)open to close the gap (cheaper than `Last-Event-ID`), and show a "live updates off" state.
 - **Status:** 🔍 Suspected — from reading 2026-12-19 plus EventSource semantics. The drop-and-resume half was reproduced by accident on 2026-12-31: a spurious dev-watcher restart (NB-94) dropped the server, the open sheet's stream failed with `net::ERR_CONNECTION_RESET`, a PATCH sent outside the sheet (a raw API call) landed in the 3 s before the browser reconnected, and the reconnected sheet never showed it. The fatal-response half is still unreproduced. Confirm / deny and fix scheduled in the traits-picker plan's step 4d-i (2026-12-22).
 
-### NB-65. Sheet components PATCH independently, with no per-sheet serialization
-- **Where:** `public/components/equipment-list.mjs` `#patch`, `weapon-slots.mjs`, `armor-slot.mjs`, `portrait.mjs`, `public/behaviors/editable.mjs` — each calls `api.patchCharacter` directly with values computed from the component's character, which changes only when the response (or the SSE echo) lands.
-- **Impact:** two actions fired before the first response is applied compute from the same pre-image; with absolute `set` writes the second PATCH overwrites the first (e.g. two quick weapon removals restoring the first removed one). Worse, an older PATCH response that lands after a newer SSE revision used to roll the sheet back, and an edit made in that window was built from the rolled-back copy. The picker's XP spends (picker plan steps 4–5) would inherit this unless a queue exists.
-- **Reproduction:** 2026-12-31, dev server, Playwright `page.route`, a character carrying Natural Weapon, Two-Handed Sword, Staff and Stiletto; Remove clicked on Two-Handed Sword, then Staff, about 35–120 ms apart.
-  - *Requests held 1 s* (slow uplink): the second PATCH carried `natural_weapon,two_handed_sword,stiletto`, built from the pre-image; storage ended with the Two-Handed Sword back.
-  - *Responses held 1 s:* the server applied each removal at once and its SSE echo re-rendered the list before the second click, so storage was right; but the first response (stamp `…14.640Z`) landed after the second echo (`…14.751Z`) and Staff reappeared on screen for about 110 ms.
-  - *That window, widened* (first response held 1 s, second 4 s): an Add Halberd clicked after the rollback sent `natural_weapon,staff,stiletto,halberd`, so storage kept Staff; the second response then rolled the screen to `Natural Weapon,Stiletto` while storage held four weapons.
-  - *Two hosts, different fields* (requests held 1 s): an Unspent XP edit and a weapon add both persisted (the locked mutation of NB-61 merges disjoint fields).
-- **Status:** ⚠️ Open — confirmed 2026-12-31. The sheet now shares revision ordering with `api.writeQueues` (ADR-017 §revision-order). With responses delayed, Staff no longer reappears. With **requests** delayed, both removals still build from the same copy and the sword returns to storage. The traits-picker plan's step 4a-ii-b moves the writers to send-time builders on that queue and repeats both checks before closing this entry.
-
 ### NB-68. The creation form reports server validation failures as one generic line at the end of the form
 - **Where:** `public/views/creation-view.mjs` (`handleFormSubmit` catch block, `showErrorMessage`) and `public/api.mjs` `createCharacter`, which attaches `body.details` to the thrown error while the view prints only `error.message`.
 - **Impact:** Any server-side rejection at creation — the primary-attribute budget, an unknown field, the XP ceiling (`unspent ≤ total`, ES §xp-ledger) — renders as `Error: Character validation failed`, appended after the last field (about 1 700 px down the page in the test browser, below the fold), without naming the field or the reason; the reasons reach only the console. The form exposes an editable `experience.unspent` input (the hidden `experience.total` stays 50), so a player reaches the XP rejection by ordinary typing. Reproduced 2026-12-19: unspent 60 with total 50 → `POST /api/v1/characters` 400 with `details[0].error` `Unspent XP (60) cannot exceed total XP (50)`; the page showed only the generic line.
@@ -41,11 +31,6 @@
 
 ## LOW — Fix opportunistically
 
-### NB-52. Router drops a hash change that arrives while a view is still loading
-- **Where:** `public/router.mjs` `handleRoute` — the `isNavigating` re-entrancy guard returns early while `await route.view(...)` is pending, and nothing re-runs routing once the load settles.
-- **Impact:** If the hash changes mid-load (back button pressed while the sheet is fetching, two quick `#home` / card clicks, a scripted `goto` racing the first render) the URL and the rendered view desync: the address bar shows the new route, the old one finishes rendering and stays. Reproduces only inside the fetch window, so it is rare in practice.
-- **Fix when scoped:** replace the boolean guard with a navigation token — record the target hash on entry, and after `await route.view(...)` compare it with `location.hash`; if they differ, route again for the current hash (one trailing re-run is enough, the in-flight view's cleanup is returned and called like any other). Alternatively abort the in-flight load via `AbortSignal` passed to the view.
-- **Status:** ⚠️ Open — surfaced 2026-09-16 while making the router hash-driven (ADR-017 teardown work); guard kept as-is there because the leak gate does not exercise the race. Scheduled in the traits-picker plan's step 4a-ii-b (2026-12-28).
 ### NB-53. Dashboard cards without a portrait show a broken image
 - **Where:** `public/components/character-card.mjs` `renderPortrait` — the no-portrait branch creates an `<img>` with `alt="Default portrait"` and size attributes but no `src`.
 - **Impact:** Every character without an uploaded portrait renders as a broken image with its alt text showing on the dashboard card. Cosmetic; screen readers announce a "Default portrait" that is not there.
@@ -57,13 +42,6 @@
 - **Impact:** The link's accessible name names another project and describes the icon rather than the destination.
 - **Fix when scoped:** name the link by its purpose (e.g. `aria-label="Dashboard"` on the `<a>`, the SVG `aria-hidden="true"`), with the copy following the l10n pass.
 - **Status:** ⚠️ Open — noticed 2026-11-17 while separating the Nagara and Ahani Figma files. Scheduled in the Chunk I plan's step 5 (2026-12-28).
-
-### NB-55. SPA fallback keeps an invalid pathname when navigating to a hash route
-- **Where:** `src/app.mts` `serveClient` serves the SPA for an unknown pathname; `public/router.mjs` `navigate` changes only `window.location.hash`, leaving that pathname intact.
-- **Reproduction:** open a mistyped address such as `http://127.0.0.1:3000/randomstring`, then navigate to the dashboard. The resulting URL is `/randomstring#dashboard` rather than `/#dashboard`.
-- **Impact:** The app may recover to a valid view, but the address bar, copied links and subsequent hash navigation retain the invalid path.
-- **Expected / fix when scoped:** keep the permissive initial-page / dashboard fallback, but normalize the pathname to the application's root when recovering. Verify direct typo URLs, subsequent navigation, refresh and browser back/forward; do not rewrite legitimate static-file, API or dev-gallery URLs.
-- **Status:** ⚠️ Open — reported by the user and reproduced 2026-11-17; recorded only, not fixed as part of the gallery work. Scheduled in the traits-picker plan's step 4a-ii-b (2026-12-28).
 
 ### NB-57. `public/validation/` is dead code, including a no-op `sanitizeTextFields` stub
 - **Where:** `public/validation/sanitatization.mjs` — `sanitizeTextFields` returns a shallow copy and changes nothing; no module imports it. Widened 2026-12-28 to the whole folder: `ui.mjs` (`FormValidator`) has no importer and `engine.mjs` is imported only by `ui.mjs`. `public/utils/merge.mjs` and `MAX_EXP` in `public/utils/rpg.mjs` serve only those two files.

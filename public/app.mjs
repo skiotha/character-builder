@@ -12,13 +12,16 @@ async function init() {
   const root = document.getElementById("app");
   initRouter(root);
 
+  // After a hash change the router owns navigation. A late startup request
+  // must not replace its sheet or redirect it on failure (NB-52).
+  const hash = window.location.hash.slice(1);
   const playerToken = nagara.getPlayerToken();
   const dmToken = nagara.getDMToken();
 
   if (playerToken) await nagara.setPlayerToken(playerToken);
   if (dmToken) await nagara.setDMToken(dmToken);
 
-  const hash = window.location.hash.slice(1);
+  if (window.location.hash.slice(1) !== hash) return;
   const hasHash = hash.length > 0;
 
   if (!hasHash) {
@@ -42,13 +45,16 @@ async function init() {
 
 async function showStartPage() {
   const state = nagara.getState();
+  const hash = window.location.hash;
 
   if (state.playerToken) {
     try {
       const characters = await api.getCharacters(state.playerToken);
+      if (window.location.hash !== hash) return;
       nagara.setCharacters(characters);
       navigate("dashboard");
     } catch (error) {
+      if (window.location.hash !== hash) return;
       nagara.setPlayerToken(null);
       navigate("");
     }
@@ -73,8 +79,10 @@ async function handleHashRoute(hash) {
 }
 
 async function loadCharacterView(characterId) {
+  const hash = window.location.hash;
   try {
     const character = await api.getCharacter(characterId);
+    if (window.location.hash !== hash) return;
 
     if (character.playerId && character.playerId === nagara.getPlayerToken()) {
       nagara.setCurrentCharacter(character);
@@ -83,6 +91,7 @@ async function loadCharacterView(characterId) {
     navigate(`character/${characterId}`);
   } catch (error) {
     console.error("Failed to load character:", error);
+    if (window.location.hash !== hash) return;
     showError("Character not found or inaccessible");
     navigate("");
   }

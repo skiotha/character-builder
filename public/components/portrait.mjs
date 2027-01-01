@@ -9,16 +9,19 @@
  * The element owns the upload handler in both modes when the field is
  * writable for the current role. In `create` mode the handler only stages
  * the file locally; the creation form reads it back via `getPortraitData()`
- * on submit. In `view` mode a picked file is uploaded immediately, then the
- * crop is PATCHed as six leaves (`portrait.crop.{x,y,scale,rotation}`,
- * `portrait.dimensions.{width,height}`) — the `portrait.crop` node itself
- * carries no permissions, so a wholesale crop write is rejected. Settled
- * pan / zoom gestures PATCH the same six leaves; each new PATCH aborts the
- * previous in-flight one.
+ * on submit. In `view` mode a picked file is uploaded immediately (outside
+ * the write queue, so a long upload holds back no other edit), then the
+ * crop is queued on `api.writeQueues` as six leaves
+ * (`portrait.crop.{x,y,scale,rotation}`, `portrait.dimensions.{width,height}`).
+ * Settled pan / zoom gestures queue the same six
+ * leaves under one key: a newer crop replaces one still waiting, and one in
+ * flight is never aborted. Leaving the sheet mid-upload still sends the last
+ * staged crop once the upload lands.
  *
  * While a local editing session is active (the handler holds an object URL
  * for a freshly picked file) incoming renders are skipped so the server
- * echo does not fight the preview; the session lasts until disconnect.
+ * echo does not fight the preview. If the latest crop fails, restore the
+ * saved crop in the handler as well as the preview so editing can continue.
  *
  * DOM contract (consumed by portraitHandler.mjs):
  *   section#portrait
@@ -34,11 +37,14 @@
 
 import * as api from "api";
 import { initPortraitUpload } from "../behaviors/portraitHandler.mjs";
-import { setCurrentCharacter } from "../state.mjs";
 import { NagaraElement, componentFactory, isWritable } from "./base.mjs";
+import { deepEqual } from "../utils/diff.mjs";
+import { planPortraitCrop } from "../utils/portrait.mjs";
+import { reportWriteOutcome } from "../utils/sheet-writes.mjs";
 
 const ACCEPTED_TYPES =
   "image/png, image/jpeg, image/jpg, image/webp, image/gif, image/avif";
+const CROP_WRITE_KEY = "portrait.crop";
 
 class PortraitElement extends NagaraElement {
   static deps = ["portrait"];
@@ -46,9 +52,9 @@ class PortraitElement extends NagaraElement {
   /** Inner nodes captured on first render; `null` until then. */
   #els = null;
   #handler = null;
-  #cropAbort = null;
-  /** True once a local file has been picked in this connection. */
-  #editing = false;
+  /** Each settled gesture replaces this snapshot, even during an upload. */
+  #draft = null;
+  #uploading = false;
 
   /** First render builds the markup; then wires the upload handler if writable. */
   connectedCallback() {
@@ -56,8 +62,8 @@ class PortraitElement extends NagaraElement {
 
     if (isWritable(this.fieldSchema, this.role, this.mode)) {
       this.#handler = initPortraitUpload(this, {
-        onFileReady: (file) => this.#onFileReady(file),
-        onCropChange: () => this.#patchCrop(),
+        onFileReady: (file, data) => this.#onFileReady(file, data),
+        onCropChange: (_crop, data) => this.#queueCrop(data),
       });
     } else {
       this.#els.fileInput.disabled = true;
@@ -65,13 +71,11 @@ class PortraitElement extends NagaraElement {
     }
   }
 
-  /** Tears down the handler (revoking any object URL) and cancels in-flight PATCHes. */
+  /** Tears down the handler (revoking any object URL); queued crops still go out. */
   disconnectedCallback() {
     this.#handler?.cleanup();
     this.#handler = null;
-    this.#cropAbort?.abort();
-    this.#cropAbort = null;
-    this.#editing = false;
+    if (!this.#uploading) this.#draft = null;
     super.disconnectedCallback();
   }
 
@@ -86,7 +90,7 @@ class PortraitElement extends NagaraElement {
 
   render(character) {
     if (!this.#els) this.#build();
-    if (this.#editing) return;
+    if (this.#draft) return;
 
     const value = character?.portrait;
     const hasPortrait = Boolean(value?.path && value?.status === "uploaded");
@@ -168,60 +172,60 @@ class PortraitElement extends NagaraElement {
     this.replaceChildren(section);
   }
 
-  async #onFileReady(file) {
-    this.#editing = true;
+  /** Stage gestures until the upload succeeds, without blocking other writers. */
+  async #onFileReady(file, data) {
+    this.#draft = data;
     if (this.mode === "create") return;
 
+    this.#uploading = true;
+    let failure;
     try {
       const result = await api.uploadPortrait(this.character.id, file);
-      if (!result.success) {
-        console.error("[portrait] upload failed:", result.error);
-        return;
+      if (!result.success) failure = { status: "rejected", body: result };
+    } catch (error) {
+      failure = { status: "unknown", error };
+    }
+
+    if (this.#draft?.file !== file) return;
+    this.#uploading = false;
+    if (failure) {
+      this.#draft = null;
+      reportWriteOutcome(this, failure, "Portrait upload");
+      if (this.isConnected) {
+        this.#handler.removePortrait();
+        this.update();
       }
-    } catch (err) {
-      console.error("[portrait] upload error:", err);
       return;
     }
 
-    await this.#patchCrop();
+    reportWriteOutcome(this, { status: "saved" }, "Portrait upload");
+    await this.#queueCrop(this.#draft);
   }
 
-  /** PATCH the current crop + source dimensions; supersedes any in-flight crop PATCH. */
-  async #patchCrop() {
-    if (this.mode === "create" || !this.#handler) return;
+  /**
+   * Queue the crop and source dimensions; a newer crop replaces one still waiting.
+   * @param {object} data - Snapshot from the portrait handler
+   * @returns {Promise<void>}
+   */
+  async #queueCrop(data) {
+    this.#draft = data;
+    if (this.mode === "create" || this.#uploading) return;
 
-    const { crop, originalSize } = this.#handler.getPortraitData();
-    const updates = [
-      { field: "portrait.crop.x", value: crop.x },
-      { field: "portrait.crop.y", value: crop.y },
-      { field: "portrait.crop.scale", value: crop.scale },
-      { field: "portrait.crop.rotation", value: crop.rotation ?? 0 },
-      { field: "portrait.dimensions.width", value: originalSize.width },
-      { field: "portrait.dimensions.height", value: originalSize.height },
-    ];
+    const id = this.character.id;
+    const outcome = await api.writeQueues.enqueue(
+      id,
+      (character) => planPortraitCrop(character, data),
+      { key: CROP_WRITE_KEY },
+    );
+    if (outcome.status === "replaced") return;
+    reportWriteOutcome(this, outcome, "Portrait crop");
 
-    this.#cropAbort?.abort();
-    const controller = new AbortController();
-    this.#cropAbort = controller;
-
-    try {
-      const result = await api.patchCharacter(this.character.id, updates, {
-        signal: controller.signal,
-      });
-      if (controller.signal.aborted) return;
-      // The sheet may have been torn down (and its state cleared) meanwhile.
-      if (!this.isConnected) return;
-      if (result.success) {
-        setCurrentCharacter(result.character);
-      } else {
-        console.error("[portrait] crop PATCH failed:", result.error);
-      }
-    } catch (err) {
-      if (err.name === "AbortError") return;
-      console.error("[portrait] crop PATCH error:", err);
-    } finally {
-      if (this.#cropAbort === controller) this.#cropAbort = null;
-    }
+    if (!this.isConnected || this.#draft !== data) return;
+    if (outcome.status === "saved" || outcome.status === "skipped") return;
+    // A newer gesture may already be visible but not yet settled or queued.
+    if (!deepEqual(this.getPortraitData().crop, data.crop)) return;
+    const saved = api.writeQueues.snapshot(id) ?? this.character;
+    this.#handler.restoreCrop(saved.portrait.crop);
   }
 }
 

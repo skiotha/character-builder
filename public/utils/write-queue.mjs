@@ -1,11 +1,10 @@
 /**
  * Per-character write queue (NB-65).
  *
- * Sheet writers PATCH independently today, each building its updates from
- * the copy it last rendered: two quick edits build from the same pre-image
- * and the later one undoes the earlier. This queue serializes the writes
- * for one character and builds each one from the newest revision it knows
- * when the write is sent, not when the user acted.
+ * All sheet writers use this queue. It serializes writes for one character
+ * and builds each from the newest revision it knows when the write is sent,
+ * not when the user acted. Two quick edits cannot undo each other by
+ * building from the same pre-image.
  *
  * - **A write is a function.** `build(character)` runs synchronously at
  *   send time on a copy of the newest revision. It returns
@@ -19,9 +18,9 @@
  *   response never becomes the base of the next write. `onRevision` hears
  *   each adopted revision; the app decides whether it is on screen.
  * - **The queue holds its own snapshot,** because leaving the sheet clears
- *   the view state: a write whose host is gone is still sent. `retain(id)`
- *   keeps the snapshot of the open sheet or an outstanding direct PATCH;
- *   each holder calls `release(id)` when done.
+ *   the view state: a write whose host is gone is still sent. The sheet
+ *   calls `retain(id)` before its GET and `release(id)` on teardown;
+ *   queued work keeps the snapshot until idle.
  * - **A write in flight is never aborted.** A newer write with the same
  *   `key` replaces one that is still waiting.
  * - **A failed write never stalls the queue.** A 4xx means the server

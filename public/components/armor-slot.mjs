@@ -7,10 +7,11 @@
  * pinned to `CATALOG_LOCALE`) filtered to entries whose `slot` matches the
  * host's path, plus a read-only summary of the stored piece.
  *
- * Choosing an option PATCHes the projected catalog entry (or `null` for
- * "— none —") to the slot path; the element re-renders from the response
- * via its deps (ADR-017 §deps). `qualitiesEffective` on the stored piece
- * is recalc output — displayed, never written.
+ * Choosing an option queues the projected catalog entry (or `null` for
+ * "— none —") for the slot path on `api.writeQueues`; a newer choice for
+ * the same slot replaces a waiting one. The element re-renders from the
+ * response via its deps (ADR-017 §deps). `qualitiesEffective` on the
+ * stored piece is recalc output — displayed, never written.
  *
  * Plug pieces carry `armor: 0`: the engine reads mitigation only from the
  * body piece (ES §secondaries), so a plug contributes solely through its
@@ -22,12 +23,13 @@
  */
 
 import * as api from "api";
-import { setCurrentCharacter } from "../state.mjs";
 import { NagaraElement, componentFactory, isWritable } from "./base.mjs";
 import { createCatalogCache } from "../utils/catalog-cache.mjs";
+import { reportWriteOutcome } from "../utils/sheet-writes.mjs";
 import {
   armorSlotFromPath,
   catalogEntriesForSlot,
+  planArmorSlot,
   projectCatalogArmor,
 } from "../utils/armor.mjs";
 
@@ -136,28 +138,33 @@ class ArmorSlotElement extends NagaraElement {
     return note;
   }
 
+  /**
+   * Queue the chosen piece for this slot. Anything but a save reverts the
+   * select and shows the notice.
+   * @param {string} catalogId - `""` empties the slot
+   */
   async #onChange(catalogId) {
-    let value = null;
+    let piece = null;
     if (catalogId !== "") {
       const entry = armorCatalog.value?.find((e) => e.id === catalogId);
       if (!entry) return;
-      value = projectCatalogArmor(entry);
+      piece = projectCatalogArmor(entry);
     }
 
-    try {
-      const result = await api.patchCharacter(this.character.id, [
-        { field: this.path, value },
-      ]);
-      // The sheet may have been torn down (and its state cleared) meanwhile.
-      if (!this.isConnected) return;
-      if (result.success) {
-        setCurrentCharacter(result.character);
-      } else {
-        console.error("[armor-slot] PATCH failed:", result.error);
-      }
-    } catch (err) {
-      console.error("[armor-slot] PATCH error:", err);
-    }
+    const path = this.path;
+    const outcome = await api.writeQueues.enqueue(
+      this.character.id,
+      (character) => planArmorSlot(character, path, piece),
+      { key: path },
+    );
+    if (outcome.status === "replaced") return;
+    reportWriteOutcome(
+      this,
+      outcome,
+      this.fieldSchema?.ui?.label ?? armorSlotFromPath(path),
+    );
+    // The sheet may have been torn down (and its state cleared) meanwhile.
+    if (this.isConnected && outcome.status !== "saved") this.update();
   }
 }
 

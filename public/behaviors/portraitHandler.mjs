@@ -28,8 +28,8 @@ const CROP_SETTLE_MS = 300;
  *   onCropChange?: (crop: { x: number, y: number, scale: number, rotation: number }, data: object) => void,
  * }} [callbacks] - `onFileReady` fires once a picked/dropped image is
  *   decoded and previewed; `onCropChange` fires when a pan or zoom gesture
- *   settles.
- * @returns {{ getPortraitData: () => object, removePortrait: (e?: Event) => void, cleanup: () => void }}
+ *   settles. Cleanup flushes a pending gesture before releasing the image.
+ * @returns {{ getPortraitData: () => object, restoreCrop: (crop: object) => void, removePortrait: (e?: Event) => void, cleanup: () => void }}
  */
 export function initPortraitUpload(host, callbacks = {}) {
   const portrait = host.querySelector("section#portrait");
@@ -70,7 +70,10 @@ export function initPortraitUpload(host, callbacks = {}) {
   fileInput.addEventListener("change", handleFileSelect);
 
   const cleanup = () => {
-    clearTimeout(cropSettleTimer);
+    if (cropSettleTimer !== null) {
+      clearTimeout(cropSettleTimer);
+      commitCrop();
+    }
     if (currentPortraitData.url) {
       URL.revokeObjectURL(currentPortraitData.url);
     }
@@ -159,6 +162,8 @@ export function initPortraitUpload(host, callbacks = {}) {
       const initialX = (viewport.width - img.width * initialScale) * 0.5;
       const initialY = (viewport.height - img.height * initialScale) * 0.5;
 
+      clearTimeout(cropSettleTimer);
+      cropSettleTimer = null;
       currentPortraitData = {
         file,
         url,
@@ -178,12 +183,18 @@ export function initPortraitUpload(host, callbacks = {}) {
 
   function scheduleCropChange() {
     clearTimeout(cropSettleTimer);
-    cropSettleTimer = setTimeout(() => {
-      callbacks.onCropChange?.(
-        { ...currentPortraitData.crop },
-        getPortraitData(),
-      );
-    }, CROP_SETTLE_MS);
+    cropSettleTimer = setTimeout(commitCrop, CROP_SETTLE_MS);
+  }
+
+  function commitCrop() {
+    cropSettleTimer = null;
+    callbacks.onCropChange?.({ ...currentPortraitData.crop }, getPortraitData());
+  }
+
+  // Pan and zoom mutate this copy, never the saved character's crop.
+  function restoreCrop(crop) {
+    currentPortraitData.crop = { rotation: 0, ...crop };
+    updatePreview();
   }
 
   function enablePanZoom() {
@@ -337,6 +348,8 @@ export function initPortraitUpload(host, callbacks = {}) {
   }
 
   function removePortrait(e) {
+    clearTimeout(cropSettleTimer);
+    cropSettleTimer = null;
     if (currentPortraitData.url) {
       URL.revokeObjectURL(currentPortraitData.url);
     }
@@ -369,6 +382,7 @@ export function initPortraitUpload(host, callbacks = {}) {
 
   return {
     getPortraitData,
+    restoreCrop,
     removePortrait,
     cleanup,
   };

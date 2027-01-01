@@ -6,10 +6,12 @@
  *
  *   - `equipment.weapons` — the weapons picker: the stored list with slot
  *     badges and remove controls, plus an add row fed by the weapons
- *     catalog (`api.getWeapons()`, pinned to `CATALOG_LOCALE`). Removing a
- *     weapon re-maps `combat.carried` in the **same** PATCH so the slot
- *     tuple never dangles (ADR-014; the handler's all-or-nothing 422 keeps
- *     it atomic). `natural_weapon` is permanent and never removable.
+ *     catalog (`api.getWeapons()`, pinned to `CATALOG_LOCALE`). Adding and
+ *     removing are send-time builders on `api.writeQueues` that name the
+ *     weapon by id (NB-65). Removing a weapon re-maps `combat.carried` in
+ *     the **same** PATCH so the slot tuple never dangles (ADR-014; the
+ *     handler's all-or-nothing 422 keeps it atomic). `natural_weapon` is
+ *     permanent and never removable.
  *   - every other path — a read-only placeholder listing the stored
  *     entries; these free-form arrays have no catalog or editor yet.
  *
@@ -23,19 +25,20 @@
  */
 
 import * as api from "api";
-import { setCurrentCharacter } from "../state.mjs";
 import { NagaraElement, componentFactory, isWritable } from "./base.mjs";
 import { createCatalogCache } from "../utils/catalog-cache.mjs";
+import { getPathValue, reportWriteOutcome } from "../utils/sheet-writes.mjs";
 import {
   availableCatalogEntries,
-  projectCatalogWeapon,
-  remapCarriedAfterRemove,
+  planAddWeapon,
+  planRemoveWeapon,
   NATURAL_WEAPON_ID,
 } from "../utils/weapons.mjs";
 
 const WEAPONS_PATH = "equipment.weapons";
 const SLOT_LABELS = ["Main-hand", "Off-hand", "Own"];
 const EMPTY_TEXT = "— empty —";
+const WRITE_SUBJECT = "Weapons";
 
 const weaponsCatalog = createCatalogCache(api.getWeapons, "weapons");
 
@@ -121,7 +124,7 @@ class EquipmentListElement extends NagaraElement {
       remove.dataset.action = "remove";
       remove.setAttribute("aria-label", `Remove ${name.textContent}`);
       remove.textContent = "Remove";
-      remove.addEventListener("click", () => this.#removeWeapon(index));
+      remove.addEventListener("click", () => this.#removeWeapon(weapon.id));
       li.appendChild(remove);
     }
 
@@ -202,60 +205,27 @@ class EquipmentListElement extends NagaraElement {
     return row;
   }
 
-  async #addWeapon(catalogId) {
+  #addWeapon(catalogId) {
     const entry = weaponsCatalog.value?.find((e) => e.id === catalogId);
     if (!entry) return;
-    const weapons = Array.isArray(this.character?.equipment?.weapons)
-      ? this.character.equipment.weapons
-      : [];
-    if (weapons.some((w) => w?.id === catalogId)) return;
-
-    await this.#patch([
-      {
-        field: WEAPONS_PATH,
-        value: [...weapons, projectCatalogWeapon(entry)],
-      },
-    ]);
+    void this.#write((character) => planAddWeapon(character, entry));
   }
 
-  async #removeWeapon(index) {
-    const weapons = Array.isArray(this.character?.equipment?.weapons)
-      ? this.character.equipment.weapons
-      : [];
-    const target = weapons[index];
-    if (!target || target.id === NATURAL_WEAPON_ID) return;
-
-    const remaining = weapons.filter((_, i) => i !== index);
-    const carried = remapCarriedAfterRemove(
-      this.character?.combat?.carried,
-      index,
-      remaining,
-    );
-
-    await this.#patch([
-      { field: WEAPONS_PATH, value: remaining },
-      { field: "combat.carried", value: carried },
-    ]);
+  #removeWeapon(weaponId) {
+    void this.#write((character) => planRemoveWeapon(character, weaponId));
   }
 
   /**
-   * Send one PATCH and adopt the server's character on success; the state
-   * update re-renders this host and `<nagara-weapon-slots>` via deps.
-   * @param {{ field: string, value: * }[]} updates
+   * Queue a write built from the newest revision when it is sent. A saved
+   * write re-renders this host and `<nagara-weapon-slots>` through state
+   * and deps; any other outcome reverts the controls and shows the notice.
+   * @param {(character: object) => object} build
    */
-  async #patch(updates) {
-    try {
-      const result = await api.patchCharacter(this.character.id, updates);
-      // The sheet may have been torn down (and its state cleared) meanwhile.
-      if (!this.isConnected) return;
-      if (result.success) {
-        setCurrentCharacter(result.character);
-      } else {
-        console.error("[equipment-list] PATCH failed:", result.error);
-      }
-    } catch (err) {
-      console.error("[equipment-list] PATCH error:", err);
-    }
+  async #write(build) {
+    const outcome = await api.writeQueues.enqueue(this.character.id, build);
+    reportWriteOutcome(this, outcome, WRITE_SUBJECT);
+    // The sheet may have been torn down (and its state cleared) meanwhile.
+    if (this.isConnected && outcome.status !== "saved") this.update();
   }
 
   // ── Free-form placeholder ─────────────────────────────────────
@@ -265,7 +235,7 @@ class EquipmentListElement extends NagaraElement {
     // get catalogs or structured editors (docs/roadmap.md, Phase 8
     // "Catalogs or structured editors for the free-form equipment
     // arrays"); the runes catalog specifically is NB-14.
-    const value = getNestedValue(character, this.path);
+    const value = getPathValue(character, this.path);
     const entries = Array.isArray(value) ? value : [];
 
     const list = document.createElement("ul");
@@ -316,9 +286,4 @@ function groupByType(entries) {
     groups.get(type).push(entry);
   }
   return groups;
-}
-
-function getNestedValue(obj, path) {
-  if (!obj || !path) return undefined;
-  return path.split(".").reduce((cur, key) => cur && cur[key], obj);
 }
